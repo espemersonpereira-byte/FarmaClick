@@ -1,5 +1,15 @@
 import React from 'react';
-import { Pill, Sparkles, FileText, User, ShieldCheck, ArrowRight, Search, AlertTriangle, CheckCircle2, Download, ClipboardList } from 'lucide-react';
+import {
+  Pill,
+  Stethoscope,
+  FileText,
+  User,
+  ArrowRight,
+  Search,
+  Download,
+  ClipboardList,
+  ChevronRight
+} from 'lucide-react';
 import { Medication, InterventionLog } from '../data/medications';
 import { usePWAInstall } from '../skills/pwa/usePWAInstall';
 
@@ -19,7 +29,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   userProfile
 }) => {
   const [searchTerm, setSearchTerm] = React.useState('');
-  const { isInstallable, install, isIOS } = usePWAInstall() as any;
+  const { isInstallable, install } = usePWAInstall() as any;
+
+  const firstName = userProfile.name ? userProfile.name.trim().split(' ')[0] : 'Emerson';
 
   const filteredMeds = React.useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -39,216 +51,184 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     return results;
   }, [searchTerm, medications]);
 
-  return (
-    <div className="space-y-6 pb-20">
-      {/* Welcome Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-sky-600 via-sky-700 to-blue-800 p-6 text-white shadow-xl">
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="inline-block rounded-full bg-sky-500/30 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-100 backdrop-blur-md mb-2">
-              {userProfile.profession || 'Farmacêutico Clínico'}
-            </span>
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
-              Olá, {userProfile.name ? userProfile.name.split(' ')[0] : 'Profissional'}!
-            </h1>
-            <p className="mt-1 text-xs text-sky-100 max-w-md">
-              {userProfile.workplace || 'Hospital Geral'} • Sistema de apoio à decisão clínica e farmácia hospitalar.
-            </p>
-          </div>
-          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md">
-            <ShieldCheck className="h-7 w-7 text-sky-200" />
-          </div>
-        </div>
+  const getDiscreetControlLabel = (med: Medication) => {
+    if (med.isPsychotropic) return 'Portaria 344/98';
+    if (med.tarja === 'Preta') return 'Tarja Preta';
+    if (med.tarja === 'Livre') return 'MIP';
+    return 'Tarja Vermelha';
+  };
 
-        {/* Quick Search Bar */}
-        <div className="mt-6 relative">
+  return (
+    <div className="space-y-5 pb-20 max-w-3xl mx-auto">
+      {/* Clean Header + Search Input */}
+      <div className="space-y-3">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Olá, {firstName}
+        </h1>
+
+        <div className="relative">
           <div className="relative">
-            <Search className="absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Buscar rápido medicamentos (ex: Dipirona, Morfina, Amoxicilina)..."
+              placeholder="Buscar medicamento ou princípio ativo..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-2xl bg-white py-3 pl-11 pr-4 text-sm text-slate-900 shadow-lg placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300"
+              className="w-full rounded-lg bg-white border border-slate-200/80 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
-          {/* Search Dropdown Results */}
           {searchTerm.trim() && (
-            <div className="absolute left-0 right-0 mt-2 max-h-60 overflow-y-auto rounded-2xl bg-white p-2 shadow-2xl z-30 text-slate-900">
+            <div className="absolute left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 z-30 text-slate-900">
               {filteredMeds.length > 0 ? (
-                filteredMeds.map(med => (
+                filteredMeds.map((med) => (
                   <button
                     key={med.id}
                     onClick={() => {
                       setActiveTab('medicamentos');
                     }}
-                    className="w-full flex items-center justify-between p-3 text-left rounded-xl hover:bg-sky-50 transition border-b border-slate-100 last:border-none"
+                    className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-50 transition"
                   >
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{med.name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {med.activePrinciple ? `${med.activePrinciple} • ` : ''}{med.therapeuticClass}
+                    <div className="min-w-0 pr-3">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{med.name}</p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {med.activePrinciple || med.therapeuticClass}
                       </p>
-                      {med.presentations && med.presentations[0] && (
-                        <p className="text-[10px] text-sky-700 font-medium mt-0.5">
-                          Apresentação: {med.presentations[0]}
-                        </p>
-                      )}
                     </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ml-2 ${
-                      med.tarja === 'Preta' ? 'bg-black text-white' :
-                      med.tarja.includes('Vermelha') ? 'bg-rose-600 text-white' : 'bg-emerald-100 text-emerald-800'
-                    }`}>
-                      {med.tarja}
+                    <span className="rounded-md bg-slate-100 border border-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 shrink-0">
+                      {getDiscreetControlLabel(med)}
                     </span>
                   </button>
                 ))
               ) : (
-                <div className="p-4 text-center text-xs text-slate-500">Nenhum medicamento encontrado.</div>
+                <div className="p-4 text-center text-xs text-slate-500">
+                  Nenhum medicamento encontrado.
+                </div>
               )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Quick Action Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      {/* Main Shortcuts: Clean 2-Column Grid with Discreet Monochromatic Icons */}
+      <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => setActiveTab('medicamentos')}
-          className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white shadow-sm border border-slate-100 hover:border-sky-300 hover:shadow-md transition text-left group"
+          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="rounded-xl bg-sky-100 p-3 text-sky-600 group-hover:bg-sky-600 group-hover:text-white transition">
-            <Pill className="h-6 w-6" />
+          <div className="flex items-center gap-3 min-w-0">
+            <Pill className="h-5 w-5 text-slate-700 shrink-0" />
+            <span className="text-sm font-semibold text-slate-900 truncate">Medicamentos</span>
           </div>
-          <span className="mt-3 text-xs font-bold text-slate-800">Medicamentos</span>
-          <span className="text-[10px] text-slate-400">Catálogo Completo</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           onClick={() => setActiveTab('interacoes')}
-          className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white shadow-sm border border-slate-100 hover:border-amber-300 hover:shadow-md transition text-left group"
+          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="rounded-xl bg-amber-100 p-3 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition">
-            <Sparkles className="h-6 w-6" />
+          <div className="flex items-center gap-3 min-w-0">
+            <Stethoscope className="h-5 w-5 text-slate-700 shrink-0" />
+            <span className="text-sm font-semibold text-slate-900 truncate">Interações</span>
           </div>
-          <span className="mt-3 text-xs font-bold text-slate-800">Checar Receita</span>
-          <span className="text-[10px] text-slate-400">Foto OCR & IA</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           onClick={() => setActiveTab('receitas')}
-          className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white shadow-sm border border-slate-100 hover:border-sky-300 hover:shadow-md transition text-left group"
+          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="rounded-xl bg-sky-100 p-3 text-sky-700 group-hover:bg-sky-700 group-hover:text-white transition">
-            <ClipboardList className="h-6 w-6" />
+          <div className="flex items-center gap-3 min-w-0">
+            <ClipboardList className="h-5 w-5 text-slate-700 shrink-0" />
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-900 truncate">Receitas</span>
+              {savedPrescriptionsCount > 0 && (
+                <span className="block text-xs text-slate-500">{savedPrescriptionsCount}</span>
+              )}
+            </div>
           </div>
-          <span className="mt-3 text-xs font-bold text-slate-800">Receitas</span>
-          <span className="text-[10px] text-slate-400">{savedPrescriptionsCount} salvas</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           onClick={() => setActiveTab('intervencoes')}
-          className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white shadow-sm border border-slate-100 hover:border-emerald-300 hover:shadow-md transition text-left group"
+          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="rounded-xl bg-emerald-100 p-3 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition">
-            <FileText className="h-6 w-6" />
+          <div className="flex items-center gap-3 min-w-0">
+            <FileText className="h-5 w-5 text-slate-700 shrink-0" />
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-900 truncate">Intervenções</span>
+              {interventions.length > 0 && (
+                <span className="block text-xs text-slate-500">{interventions.length}</span>
+              )}
+            </div>
           </div>
-          <span className="mt-3 text-xs font-bold text-slate-800">Intervenções</span>
-          <span className="text-[10px] text-slate-400">{interventions.length} registradas</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           onClick={() => setActiveTab('perfil')}
-          className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white shadow-sm border border-slate-100 hover:border-blue-300 hover:shadow-md transition text-left group col-span-2 sm:col-span-1"
+          className="col-span-2 flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="rounded-xl bg-blue-100 p-3 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition">
-            <User className="h-6 w-6" />
+          <div className="flex items-center gap-3 min-w-0">
+            <User className="h-5 w-5 text-slate-700 shrink-0" />
+            <span className="text-sm font-semibold text-slate-900 truncate">Perfil</span>
           </div>
-          <span className="mt-3 text-xs font-bold text-slate-800">Meu Perfil</span>
-          <span className="text-[10px] text-slate-400">Configurações</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
         </button>
       </div>
 
-      {/* PWA Install Banner (if installable) */}
+      {/* Optional PWA Install Prompt */}
       {isInstallable && (
-        <div className="rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 p-4 text-white shadow-lg flex items-center justify-between">
+        <div className="rounded-xl bg-white p-4 border border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-sky-500/20 p-2.5 text-sky-400">
-              <Download className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-xs font-bold">Instalar FarmaClick</h2>
-              <p className="text-[11px] text-slate-300">Acesse offline como aplicativo nativo no seu celular.</p>
-            </div>
+            <Download className="h-4 w-4 text-slate-600" />
+            <span className="text-xs font-semibold text-slate-900">Instalar aplicativo no dispositivo</span>
           </div>
           <button
             onClick={install}
-            className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-sky-700 transition"
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
           >
             Instalar
           </button>
         </div>
       )}
 
-      {/* Recent Clinical Highlights / Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Card 1: Quick Prescription Analysis Prompt */}
-        <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-100 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">
-                <Sparkles className="h-3.5 w-3.5" /> Leitura por Foto & IA
-              </span>
-              <span className="text-[11px] text-slate-400">Portaria 344/98 & RDC 20</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900">Análise de Prescrição (Manual ou por Foto)</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Tire uma foto da receita/prescrição ou adicione os medicamentos manualmente para identificar nome do paciente, doses, posologia, interações medicamentosas e retenção ANVISA.
-            </p>
+      {/* Recent Interventions List (iOS grouped list style) */}
+      {interventions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Intervenções Recentes
+            </h2>
+            <button
+              onClick={() => setActiveTab('intervencoes')}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+            >
+              <span>Ver todas</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <button
-            onClick={() => setActiveTab('interacoes')}
-            className="mt-4 flex items-center justify-between rounded-xl bg-sky-50 px-4 py-2.5 text-xs font-bold text-sky-700 hover:bg-sky-100 transition"
-          >
-            <span>Escanear ou Analisar Receita</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
 
-        {/* Card 2: Recent Interventions Summary */}
-        <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-100 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Prática Clínica
-              </span>
-              <span className="text-[11px] text-slate-400">{interventions.length} registros</span>
-            </div>
-            <h2 className="text-base font-bold text-slate-900">Últimas Intervenções Farmacêuticas</h2>
-            <div className="mt-2 space-y-2">
-              {interventions.slice(0, 2).map((item) => (
-                <div key={item.id} className="rounded-xl bg-slate-50 p-2.5 text-xs border border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800">{item.patientName}</span>
-                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                      {item.status}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 truncate mt-1">{item.interventions[0]}</p>
+          <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100">
+            {interventions.slice(0, 3).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab('intervencoes')}
+                className="w-full flex items-center justify-between p-3.5 text-left hover:bg-slate-50 transition"
+              >
+                <div className="min-w-0 pr-3">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{item.patientName}</p>
+                  <p className="text-xs text-slate-500 truncate mt-0.5">{item.interventions[0]}</p>
                 </div>
-              ))}
-            </div>
+                <span className="rounded-md bg-slate-100 border border-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 shrink-0">
+                  {item.status}
+                </span>
+              </button>
+            ))}
           </div>
-          <button
-            onClick={() => setActiveTab('intervencoes')}
-            className="mt-4 flex items-center justify-between rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
-          >
-            <span>Ver Todas as Intervenções</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
-  Sparkles,
   Plus,
   Trash2,
   AlertTriangle,
@@ -13,7 +12,6 @@ import {
   RefreshCw,
   Camera,
   Upload,
-  Image as ImageIcon,
   X,
   ScanLine,
   Search,
@@ -22,7 +20,7 @@ import {
   ClipboardList,
   Download
 } from 'lucide-react';
-import { Medication } from '../data/medications';
+import { Medication, normalizeClinicalDrugName } from '../data/medications';
 import { SavedPrescription } from './PrescriptionsTab';
 import { exportPrescriptionToPDF } from '../utils/pdfExport';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
@@ -347,6 +345,14 @@ const SPECIFIC_DRUG_DOSES: Array<{ pattern: RegExp; doses: string[] }> = [
   {
     pattern: /pregabalina/i,
     doses: ['25mg (Cápsula)', '50mg (Cápsula)', '75mg (Cápsula)', '150mg (Cápsula)']
+  },
+  {
+    pattern: /escopolamina|buscopan|escopolan/i,
+    doses: ['10mg (Drágea)', '10mg/mL (Gotas)', '20mg/mL (Ampola 1mL EV/IM)']
+  },
+  {
+    pattern: /cloreto de s[oó]dio|cedreto de s[oó]dio|soro fisiol[oó]gico/i,
+    doses: ['0,9% - 100mL (Bolsa EV)', '0,9% - 250mL (Bolsa EV)', '0,9% - 500mL (Bolsa EV)', '0,9% - 1000mL (Bolsa EV)', '0,9% - 10mL (Ampola)']
   }
 ];
 
@@ -424,10 +430,16 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       setPatientClCr(initialPrescription.patientClCr || '');
       setPrescriberName(initialPrescription.prescriberName || '');
       setAllergies(Array.isArray(initialPrescription.allergies) ? initialPrescription.allergies : []);
-      setPrescriptionItems(Array.isArray(initialPrescription.items) ? initialPrescription.items : []);
+      const normalizedLoadedItems = Array.isArray(initialPrescription.items)
+        ? initialPrescription.items.map((it) => ({
+            ...it,
+            drugName: normalizeClinicalDrugName(it.drugName)
+          }))
+        : [];
+      setPrescriptionItems(normalizedLoadedItems);
       setPrescriptionPhotoUrl(initialPrescription.photoUrl || null);
       setAnalysisResult(initialPrescription.analysisResult || null);
-      setSuccessBanner(`Receita de "${initialPrescription.patientName || 'Paciente'}" carregada para visualização ou edição.`);
+      setSuccessBanner(`Receita de "${initialPrescription.patientName || 'Paciente'}" carregada.`);
       if (onClearInitialPrescription) {
         onClearInitialPrescription();
       }
@@ -661,7 +673,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     }
     const newItem: PrescriptionItem = {
       id: Date.now().toString(),
-      drugName: drugNameInput.trim(),
+      drugName: normalizeClinicalDrugName(drugNameInput.trim()),
       dose: doseInput.trim() || 'Conforme prescrição',
       posology: posologyInput.trim() || 'Conforme prescrição médica',
       frequency: frequencyInput.trim() || 'Conforme prescrição',
@@ -677,7 +689,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     setScheduleInput('');
     setShowSuggestions(false);
     setErrorMsg(null);
-    setSuccessBanner(`"${newItem.drugName}" adicionado à prescrição e analisado!`);
+    setSuccessBanner(`"${newItem.drugName}" adicionado à prescrição.`);
     setTimeout(() => setSuccessBanner(null), 4000);
 
     executeAnalysisForList(updatedItems, allergies, {
@@ -710,7 +722,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     if (drugNameInput.trim()) {
       const autoItem: PrescriptionItem = {
         id: Date.now().toString(),
-        drugName: drugNameInput.trim(),
+        drugName: normalizeClinicalDrugName(drugNameInput.trim()),
         dose: doseInput.trim() || 'Conforme prescrição',
         posology: posologyInput.trim() || 'Conforme prescrição médica',
         frequency: frequencyInput.trim() || 'Conforme prescrição',
@@ -816,7 +828,12 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       const extractedAge = (data.patientAge || '').trim();
       const extractedClCr = (data.patientClCr || '').trim();
       const extractedPrescriber = (data.prescriber || '').trim();
-      const extractedDrugs: PrescriptionItem[] = Array.isArray(data.extractedItems) ? data.extractedItems : [];
+      const extractedDrugs: PrescriptionItem[] = Array.isArray(data.extractedItems)
+        ? data.extractedItems.map((it: PrescriptionItem) => ({
+            ...it,
+            drugName: normalizeClinicalDrugName(it.drugName)
+          }))
+        : [];
 
       setPatientName(extractedName);
       setPatientBed(extractedBed);
@@ -1028,41 +1045,37 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-20">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Análise de Prescrição, Foto de Receita & Interações
-          </h1>
-          <p className="text-xs text-slate-500">
-            Tire uma foto da prescrição médica ou preencha os dados manualmente para identificar paciente, leito, setor, doses, posologia, interações, alergias e retenção ANVISA.
-          </p>
-        </div>
+    <div className="space-y-5 pb-20">
+      {/* Clean Page Header with Discreet Top-Right Action Buttons */}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          Análise de Prescrição
+        </h1>
 
-        {(prescriptionItems.length > 0 || patientName.trim() || prescriptionPhotoUrl) && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={handleSaveToPrescriptions}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-black text-white shadow-md hover:bg-sky-700 transition"
-            >
-              <Bookmark className="w-4 h-4" />
-              <span>Salvar Receita</span>
-            </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleSaveToPrescriptions}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+          >
+            <Bookmark className="w-3.5 h-3.5 text-slate-500" />
+            <span>Salvar</span>
+          </button>
+          {(prescriptionItems.length > 0 || patientName.trim()) && (
             <button
               type="button"
               onClick={handleExportCurrentPrescriptionPDF}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-black text-white shadow-md hover:bg-slate-800 transition"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
-              <Download className="w-4 h-4" />
-              <span>Exportar PDF</span>
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>PDF</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {successBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50 p-4 text-xs font-bold text-emerald-800 border border-emerald-200 shadow-sm animate-in fade-in">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800 border border-emerald-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{successBanner}</span>
@@ -1072,10 +1085,10 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               <button
                 type="button"
                 onClick={onViewPrescriptions}
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow hover:bg-emerald-700 transition"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 transition"
               >
                 <ClipboardList className="w-3.5 h-3.5" />
-                <span>Ver Página de Receitas</span>
+                <span>Ver Receitas</span>
               </button>
             )}
             <button onClick={() => setSuccessBanner(null)} className="text-emerald-600 hover:text-emerald-900">
@@ -1086,7 +1099,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       )}
 
       {errorMsg && (
-        <div className="flex items-center justify-between rounded-2xl bg-rose-50 p-4 text-xs font-bold text-rose-700 border border-rose-200 shadow-sm">
+        <div className="flex items-center justify-between rounded-xl bg-rose-50 p-3.5 text-xs font-medium text-rose-700 border border-rose-200">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{errorMsg}</span>
@@ -1097,26 +1110,25 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
         </div>
       )}
 
-      {/* Photo Scanner Card (Analyze Prescription by Photo) */}
-      <div className="rounded-3xl bg-gradient-to-r from-sky-600 via-sky-700 to-blue-800 p-5 sm:p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1.5 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-sky-100 backdrop-blur-sm">
-              <ScanLine className="w-3.5 h-3.5 text-amber-300" /> Leitura Inteligente de Prescrição por Foto (OCR Clínico)
-            </span>
-            <h2 className="text-lg sm:text-xl font-black">
-              Analisar Prescrição ou Receita Médica por Foto
-            </h2>
-            <p className="text-xs text-sky-100 leading-relaxed">
-              Tire uma foto da prescrição ou envie da galeria. O sistema identifica automaticamente o <strong>nome do paciente</strong>, <strong>leito</strong>, <strong>setor/local</strong>, <strong>medicamentos</strong>, <strong>doses</strong> e <strong>posologia</strong> diretamente da imagem.
-            </p>
+      {/* OCR Scanner Section (Clean Outlined Secondary Controls) */}
+      <div className="rounded-xl bg-white p-4 border border-slate-200/80">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <ScanLine className="w-5 h-5 text-slate-600 shrink-0" />
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Escanear Prescrição (OCR)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Extraia paciente, leito, setor e medicamentos a partir da foto da receita
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {/* Direct Mobile Camera Capture / Image Input */}
-            <label className="cursor-pointer flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-xs font-black text-sky-800 shadow-lg hover:bg-sky-50 transition active:scale-95">
-              <Camera className="w-4 h-4 text-sky-600" />
-              <span>Tirar Foto da Receita</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+              <Camera className="w-4 h-4 text-slate-600" />
+              <span>Câmera</span>
               <input
                 type="file"
                 accept="image/*"
@@ -1126,10 +1138,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               />
             </label>
 
-            {/* Upload from Gallery / Desktop File */}
-            <label className="cursor-pointer flex items-center gap-2 rounded-2xl bg-sky-900/60 border border-white/25 px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-sky-900/80 transition active:scale-95">
-              <Upload className="w-4 h-4 text-sky-200" />
-              <span>Enviar Foto / Galeria</span>
+            <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+              <Upload className="w-4 h-4 text-slate-600" />
+              <span>Galeria</span>
               <input
                 type="file"
                 accept="image/*"
@@ -1138,77 +1149,69 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               />
             </label>
 
-            {/* WebRTC In-App Camera Modal Trigger */}
             <button
               type="button"
               onClick={startLiveCamera}
-              className="flex items-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-xs font-black text-slate-950 shadow-lg hover:bg-amber-300 transition active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
-              <ScanLine className="w-4 h-4" />
-              <span>Scanner Ao Vivo</span>
+              <ScanLine className="w-4 h-4 text-slate-600" />
+              <span>Scanner</span>
             </button>
           </div>
         </div>
 
-        {/* Preview of Uploaded Prescription Photo & Loading State */}
         {(prescriptionPhotoUrl || loadingPhotoOCR) && (
-          <div className="mt-4 rounded-2xl bg-white/10 p-4 backdrop-blur-md border border-white/20 flex flex-col sm:flex-row items-center gap-4">
+          <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-3">
             {prescriptionPhotoUrl && (
-              <div className="relative h-24 w-32 overflow-hidden rounded-xl border border-white/30 bg-black/40 shrink-0">
+              <div className="relative h-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shrink-0">
                 <img
                   src={prescriptionPhotoUrl}
                   alt="Receita enviada"
                   className="h-full w-full object-cover"
                 />
                 {loadingPhotoOCR && (
-                  <div className="absolute inset-0 bg-sky-900/60 flex items-center justify-center">
-                    <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" />
+                  <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+                    <RefreshCw className="w-5 h-5 text-white animate-spin" />
                   </div>
                 )}
               </div>
             )}
             <div className="flex-1 text-xs space-y-1">
               {loadingPhotoOCR ? (
-                <>
-                  <p className="font-bold text-amber-300 flex items-center gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    Lendo foto da prescrição: identificando paciente, leito, setor, medicamentos, doses e posologia...
-                  </p>
-                  <p className="text-sky-100">
-                    Aguarde alguns segundos enquanto o sistema extrai todos os dados da imagem enviada.
-                  </p>
-                </>
+                <p className="font-medium text-slate-700 flex items-center gap-2">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                  Processando imagem da prescrição...
+                </p>
               ) : (
                 <>
-                  <p className="font-bold text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> Foto da prescrição processada!
+                  <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Prescrição processada
                   </p>
-                  <p className="text-sky-100">
-                    Paciente: <strong>{patientName || 'Não identificado na foto'}</strong>
+                  <p className="text-slate-500">
+                    Paciente: <strong className="text-slate-700">{patientName || 'Não identificado'}</strong>
                     {patientBed ? ` • Leito: ${patientBed}` : ''}
-                    {patientWard ? ` • Setor: ${patientWard}` : ''}
-                    {prescriberName ? ` • Prescritor: ${prescriberName}` : ''} •{' '}
-                    <strong>{prescriptionItems.length} medicamento(s)</strong> extraído(s).
+                    {patientWard ? ` • Setor: ${patientWard}` : ''} •{' '}
+                    <strong className="text-slate-700">{prescriptionItems.length} item(ns)</strong>
                   </p>
                 </>
               )}
             </div>
             {prescriptionPhotoUrl && !loadingPhotoOCR && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleSaveToPrescriptions}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow hover:bg-emerald-300 transition"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
                 >
                   <Bookmark className="w-3.5 h-3.5" />
-                  <span>Salvar Receita</span>
+                  <span>Salvar</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPrescriptionPhotoUrl(null)}
-                  className="rounded-xl bg-white/15 px-3 py-2 text-[11px] font-semibold text-white hover:bg-white/25"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50"
                 >
-                  Remover Foto
+                  Remover
                 </button>
               </div>
             )}
@@ -1218,20 +1221,20 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
       {/* Live WebRTC Camera Modal */}
       {showCameraModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-slate-900 p-5 text-white shadow-2xl border border-slate-700 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-xl bg-white p-5 text-slate-900 border border-slate-200/80 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <Camera className="w-4 h-4 text-sky-400" /> Posicione a Receita / Prescrição Médica
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <Camera className="w-4 h-4 text-blue-600" /> Escanear Prescrição (OCR)
               </h3>
               <button
                 onClick={stopLiveCamera}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black border-2 border-dashed border-sky-400/60">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900 border border-slate-200">
               <video
                 ref={videoRef}
                 autoPlay
@@ -1239,160 +1242,159 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-2.5">
               <button
                 type="button"
                 onClick={stopLiveCamera}
-                className="flex-1 rounded-xl bg-slate-800 py-3 text-xs font-bold text-slate-300 hover:bg-slate-700"
+                className="flex-1 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={captureFromLiveCamera}
-                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-sky-500 py-3 text-xs font-black text-white shadow-lg hover:bg-sky-400"
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
               >
-                <Camera className="w-4 h-4" /> Capturar e Analisar Receita
+                <Camera className="w-4 h-4" /> Capturar
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Left 2 Cols: Patient & Prescription Input */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5">
           {/* Patient Profile & Allergies Card */}
-          <div className="rounded-3xl bg-white p-5 shadow-sm border border-slate-200 space-y-4">
+          <div className="rounded-xl bg-white p-5 border border-slate-200/80 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Stethoscope className="w-5 h-5 text-sky-600" /> Dados do Paciente & Histórico de Alergias
+              <h2 className="text-sm font-semibold text-slate-900">
+                Identificação do Paciente e Alergias
               </h2>
               {(patientName || patientBed || patientWard || patientAge || patientClCr || prescriberName || prescriptionItems.length > 0) && (
                 <button
                   type="button"
                   onClick={clearAllPatientAndPrescriptionData}
-                  className="text-xs font-semibold text-rose-600 hover:underline"
+                  className="text-xs font-medium text-slate-500 hover:text-rose-600"
                 >
-                  Limpar todos os dados
+                  Limpar dados
                 </button>
               )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">Nome do Paciente</label>
+                <label className="block text-xs font-medium text-slate-700">Paciente</label>
                 <input
                   type="text"
-                  placeholder="Preencha ou envie foto da prescrição..."
+                  placeholder="Nome do paciente"
                   value={patientName}
                   onChange={(e) => setPatientName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Leito / Quarto</label>
+                <label className="block text-xs font-medium text-slate-700">Leito / Quarto</label>
                 <input
                   type="text"
-                  placeholder="Ex: 302, Box 04"
+                  placeholder="Ex: 302"
                   value={patientBed}
                   onChange={(e) => setPatientBed(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Setor / Onde está internado</label>
+                <label className="block text-xs font-medium text-slate-700">Setor / Unidade</label>
                 <input
                   type="text"
-                  placeholder="Ex: UTI, Enfermaria, Pronto Socorro"
+                  placeholder="Ex: UTI, Enfermaria"
                   value={patientWard}
                   onChange={(e) => setPatientWard(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Idade</label>
+                <label className="block text-xs font-medium text-slate-700">Idade</label>
                 <input
                   type="text"
                   placeholder="Ex: 58 anos"
                   value={patientAge}
                   onChange={(e) => setPatientAge(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Função Renal (ClCr)</label>
+                <label className="block text-xs font-medium text-slate-700">ClCr (mL/min)</label>
                 <input
                   type="text"
-                  placeholder="Ex: 60 mL/min (opcional)"
+                  placeholder="Ex: 60 mL/min"
                   value={patientClCr}
                   onChange={(e) => setPatientClCr(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-slate-700">Médico Prescritor / CRM (opcional)</label>
+                <label className="block text-xs font-medium text-slate-700">Prescritor / CRM</label>
                 <input
                   type="text"
-                  placeholder="Identificado na receita ou preenchido manualmente"
+                  placeholder="Nome do médico e CRM"
                   value={prescriberName}
                   onChange={(e) => setPrescriberName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Allergies History */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Histórico de Alergias Medicamentosas do Paciente
+            <div className="pt-2 border-t border-slate-100">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Alergias Medicamentosas
               </label>
-              <div className="flex flex-wrap items-center gap-2 mb-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
                 {allergies.length > 0 ? (
                   allergies.map((allergy) => (
                     <span
                       key={allergy}
-                      className="flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 border border-rose-200"
+                      className="flex items-center gap-1.5 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 border border-rose-200"
                     >
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
                       {allergy}
                       <button
                         type="button"
                         onClick={() => handleRemoveAllergy(allergy)}
-                        className="ml-1 text-rose-400 hover:text-rose-700 font-black"
+                        className="ml-0.5 text-rose-500 hover:text-rose-800"
                       >
                         ×
                       </button>
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-slate-400">Nenhuma alergia registrada.</span>
+                  <span className="text-xs text-slate-400">Sem alergias registradas</span>
                 )}
               </div>
 
               <form onSubmit={handleAddAllergy} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Adicionar alergia (ex: Penicilinas, Dipirona, Sulfa, AINEs)..."
+                  placeholder="Registrar alergia (ex: Penicilinas, Dipirona, Sulfa)..."
                   value={newAllergy}
                   onChange={(e) => setNewAllergy(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow hover:bg-slate-800 transition"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
                 >
-                  Adicionar Alergia
+                  Adicionar
                 </button>
               </form>
             </div>
           </div>
 
           {/* Prescription Items Card */}
-          <div className="rounded-3xl bg-white p-5 shadow-sm border border-slate-200 space-y-4">
+          <div className="rounded-xl bg-white p-5 border border-slate-200/80 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-sky-600" /> Medicamentos na Prescrição ({prescriptionItems.length})
+              <h2 className="text-sm font-semibold text-slate-900">
+                Itens Prescritos ({prescriptionItems.length})
               </h2>
               {prescriptionItems.length > 0 && (
                 <button
@@ -1401,80 +1403,77 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                     setPrescriptionItems([]);
                     setAnalysisResult(null);
                   }}
-                  className="text-xs font-semibold text-rose-600 hover:underline"
+                  className="text-xs font-medium text-slate-500 hover:text-rose-600"
                 >
-                  Limpar prescrição
+                  Limpar itens
                 </button>
               )}
             </div>
 
             {/* Added Items List */}
-            <div className="space-y-3">
-              {prescriptionItems.length > 0 ? (
-                prescriptionItems.map((item, index) => (
+            {prescriptionItems.length > 0 ? (
+              <div className="rounded-xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+                {prescriptionItems.map((item, index) => (
                   <div
                     key={item.id}
-                    className="flex items-start justify-between rounded-2xl bg-slate-50 p-4 border border-slate-200 hover:border-sky-200 transition"
+                    className="flex items-start justify-between p-3.5 bg-white hover:bg-slate-50/70 transition"
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-0.5 min-w-0 pr-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">
-                          {index + 1}
+                        <span className="text-xs font-semibold text-slate-400">
+                          {index + 1}.
                         </span>
-                        <span className="font-bold text-slate-900 text-sm">{item.drugName}</span>
-                        <span className="rounded bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                        <span className="font-semibold text-slate-900 text-sm">{item.drugName}</span>
+                        <span className="rounded bg-slate-100 border border-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                           {item.route}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600">
-                        <strong>Dose:</strong> {item.dose} • <strong>Posologia:</strong> {item.posology}
+                        Dose: {item.dose} • {item.posology}
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        <strong>Frequência / Horário:</strong> {item.frequency} ({item.schedule})
+                        Aprazamento: {item.frequency} ({item.schedule})
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRemovePrescriptionItem(item.id)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition shrink-0"
                       title="Remover medicamento"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                ))
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-4">
-                  Nenhum medicamento na prescrição ainda. Tire uma foto da receita acima ou adicione abaixo.
-                </p>
-              )}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-2">
+                Nenhum medicamento adicionado à prescrição.
+              </p>
+            )}
 
-            {/* Add Prescription Item Form with Autocomplete & Dynamic Pre-registered Options */}
+            {/* Add Prescription Item Form */}
             <form
               onSubmit={handleAddPrescriptionItem}
-              className="rounded-2xl bg-sky-50/60 p-4 border border-sky-100 space-y-3"
+              className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-sky-900 uppercase tracking-wider">
-                  Adicionar Medicamento à Prescrição
+                <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Incluir Medicamento
                 </h3>
-                <span className="text-[11px] text-sky-700 font-medium">
-                  Selecione das opções ou digite manualmente
-                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* 1. Nome do Medicamento */}
                 <div className="sm:col-span-2 relative">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Nome do Medicamento *
+                  <label className="block text-xs font-medium text-slate-700">
+                    Medicamento *
                   </label>
                   <div className="relative mt-1">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                     <input
                       type="text"
-                      placeholder="Ex: Dipirona, Morfina, Tramadol, Omeprazol, Losartana, Cefalexina..."
+                      placeholder="Ex: Dipirona, Butilbrometo de Escopolamina, CLORETO DE SÓDIO 0,9%..."
                       value={drugNameInput}
                       onFocus={() => {
                         setShowSuggestions(true);
@@ -1484,7 +1483,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setDrugNameInput(e.target.value);
                         setShowSuggestions(true);
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-8 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-8 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     {drugNameInput && (
                       <button
@@ -1502,9 +1501,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
                   {/* Medication Autocomplete Dropdown */}
                   {showSuggestions && drugSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Sugestões de Medicamentos</span>
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
+                      <div className="px-3 py-1.5 text-[10px] font-semibold uppercase text-slate-400 flex items-center justify-between">
+                        <span>Catálogo ANVISA</span>
                         <button
                           type="button"
                           onClick={() => setShowSuggestions(false)}
@@ -1522,30 +1521,16 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setShowSuggestions(false);
                             setActiveFieldDropdown('dose');
                           }}
-                          className="w-full px-3 py-2 text-left text-xs hover:bg-sky-50 flex items-center justify-between border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 flex items-center justify-between"
                         >
-                          <div>
-                            <span className="font-bold text-slate-900">{m.name}</span>
-                            {m.activePrinciple && m.activePrinciple !== m.name && (
-                              <span className="ml-1.5 text-[11px] text-slate-500">({m.activePrinciple})</span>
-                            )}
-                            <p className="text-[10px] text-slate-400">{m.therapeuticClass}</p>
-                            {m.presentations && m.presentations[0] && (
-                              <p className="text-[10px] text-sky-700 font-medium mt-0.5">
-                                Apresentação: {m.presentations[0]}
-                              </p>
-                            )}
+                          <div className="min-w-0 pr-2">
+                            <span className="font-semibold text-slate-900 block truncate">{m.name}</span>
+                            <span className="text-[11px] text-slate-500 block truncate">
+                              {m.activePrinciple || m.therapeuticClass}
+                            </span>
                           </div>
-                          <span
-                            className={`rounded px-2 py-0.5 text-[9px] font-bold shrink-0 ml-2 ${
-                              m.tarja === 'Preta'
-                                ? 'bg-black text-white'
-                                : m.tarja.includes('Vermelha')
-                                ? 'bg-rose-600 text-white'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {m.tarja}
+                          <span className="rounded bg-slate-100 border border-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-600 shrink-0">
+                            {m.isPsychotropic ? 'Portaria 344/98' : m.tarja === 'Livre' ? 'MIP' : `Tarja ${m.tarja}`}
                           </span>
                         </button>
                       ))}
@@ -1553,25 +1538,20 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   )}
                 </div>
 
-                {/* 2. Dose / Concentração (Dynamic per selected medication + manual input) */}
+                {/* 2. Dose / Concentração */}
                 <div className="relative">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Dose / Concentração
                     </label>
-                    {dynamicDoseInfo.specificDoses.length > 0 && (
-                      <span className="text-[10px] font-bold text-sky-700">
-                        {dynamicDoseInfo.specificDoses.length} opções do medicamento
-                      </span>
-                    )}
                   </div>
                   <div className="relative mt-1">
                     <input
                       type="text"
                       placeholder={
                         dynamicDoseInfo.specificDoses[0]
-                          ? `Selecione (ex: ${dynamicDoseInfo.specificDoses[0]}) ou digite`
-                          : 'Selecione uma dose ou digite...'
+                          ? `${dynamicDoseInfo.specificDoses[0]}`
+                          : 'Selecione ou digite...'
                       }
                       value={doseInput}
                       onFocus={() => {
@@ -1582,7 +1562,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setDoseInput(e.target.value);
                         setActiveFieldDropdown('dose');
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-9 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-9 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1590,19 +1570,18 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setActiveFieldDropdown(activeFieldDropdown === 'dose' ? null : 'dose')
                       }
                       className="absolute right-2 top-2 rounded-lg p-0.5 text-slate-500 hover:bg-slate-100"
-                      title="Ver opções de dose"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
 
                   {activeFieldDropdown === 'dose' && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-sky-700 bg-sky-50/80 flex items-center justify-between">
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
+                      <div className="px-3 py-1.5 text-[10px] font-semibold uppercase text-slate-500 bg-slate-50 flex items-center justify-between">
                         <span>
                           {dynamicDoseInfo.specificDoses.length > 0
-                            ? `Doses de ${dynamicDoseInfo.matchedDrugLabel}`
-                            : 'Doses / Concentrações Pré-Cadastradas'}
+                            ? `Doses — ${dynamicDoseInfo.matchedDrugLabel}`
+                            : 'Concentrações'}
                         </span>
                         <button
                           type="button"
@@ -1613,29 +1592,22 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         </button>
                       </div>
 
-                      {dynamicDoseInfo.specificDoses.length > 0 && (
-                        <>
-                          {dynamicDoseInfo.specificDoses.map((d, i) => (
-                            <button
-                              type="button"
-                              key={`spec-dose-${i}`}
-                              onClick={() => {
-                                setDoseInput(d);
-                                setActiveFieldDropdown(null);
-                              }}
-                              className="w-full px-3 py-2 text-left text-xs font-bold text-sky-950 hover:bg-sky-50 flex items-center justify-between border-b border-slate-50"
-                            >
-                              <span>{d}</span>
-                              <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold text-sky-800 shrink-0 ml-2">
-                                Recomendada
-                              </span>
-                            </button>
-                          ))}
-                          <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 bg-slate-50">
-                            Outras Doses Padrão
-                          </div>
-                        </>
-                      )}
+                      {dynamicDoseInfo.specificDoses.map((d, i) => (
+                        <button
+                          type="button"
+                          key={`spec-dose-${i}`}
+                          onClick={() => {
+                            setDoseInput(d);
+                            setActiveFieldDropdown(null);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-900 hover:bg-slate-50 flex items-center justify-between"
+                        >
+                          <span>{d}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 shrink-0 ml-2">
+                            Padrão
+                          </span>
+                        </button>
+                      ))}
 
                       {DEFAULT_FALLBACK_DOSES.map((d, i) => (
                         <button
@@ -1645,7 +1617,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setDoseInput(d);
                             setActiveFieldDropdown(null);
                           }}
-                          className="w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-sky-50 border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
                         >
                           {d}
                         </button>
@@ -1654,15 +1626,15 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   )}
                 </div>
 
-                {/* 3. Via de Administração (Pre-registered options + manual input) */}
+                {/* 3. Via de Administração */}
                 <div className="relative">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Via de Administração
                   </label>
                   <div className="relative mt-1">
                     <input
                       type="text"
-                      placeholder="Selecione ou digite a via..."
+                      placeholder="Selecione ou digite..."
                       value={routeInput}
                       onFocus={() => {
                         setShowSuggestions(false);
@@ -1672,7 +1644,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setRouteInput(e.target.value);
                         setActiveFieldDropdown('route');
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-9 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-9 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1680,24 +1652,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setActiveFieldDropdown(activeFieldDropdown === 'route' ? null : 'route')
                       }
                       className="absolute right-2 top-2 rounded-lg p-0.5 text-slate-500 hover:bg-slate-100"
-                      title="Ver vias de administração"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
 
                   {activeFieldDropdown === 'route' && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Vias Pré-Cadastradas</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveFieldDropdown(null)}
-                          className="text-slate-400 hover:text-slate-700"
-                        >
-                          Fechar
-                        </button>
-                      </div>
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
                       {ROUTE_PRESETS.map((r) => (
                         <button
                           type="button"
@@ -1706,7 +1667,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setRouteInput(r);
                             setActiveFieldDropdown(null);
                           }}
-                          className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-sky-50 border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-50"
                         >
                           {r}
                         </button>
@@ -1715,15 +1676,15 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   )}
                 </div>
 
-                {/* 4. Posologia (Pre-registered options + manual input) */}
+                {/* 4. Posologia */}
                 <div className="sm:col-span-2 relative">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Posologia (Selecione uma opção ou digite manualmente)
+                  <label className="block text-xs font-medium text-slate-700">
+                    Posologia
                   </label>
                   <div className="relative mt-1">
                     <input
                       type="text"
-                      placeholder="Selecione uma posologia pré-cadastrada ou digite..."
+                      placeholder="Selecione ou digite a posologia..."
                       value={posologyInput}
                       onFocus={() => {
                         setShowSuggestions(false);
@@ -1733,7 +1694,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setPosologyInput(e.target.value);
                         setActiveFieldDropdown('posology');
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-9 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-9 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1741,24 +1702,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setActiveFieldDropdown(activeFieldDropdown === 'posology' ? null : 'posology')
                       }
                       className="absolute right-2 top-2 rounded-lg p-0.5 text-slate-500 hover:bg-slate-100"
-                      title="Ver posologias pré-cadastradas"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
 
                   {activeFieldDropdown === 'posology' && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Posologias Pré-Cadastradas</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveFieldDropdown(null)}
-                          className="text-slate-400 hover:text-slate-700"
-                        >
-                          Fechar
-                        </button>
-                      </div>
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
                       {POSOLOGY_PRESETS.map((p) => (
                         <button
                           type="button"
@@ -1767,7 +1717,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setPosologyInput(p);
                             setActiveFieldDropdown(null);
                           }}
-                          className="w-full px-3 py-2 text-left text-xs text-slate-800 hover:bg-sky-50 border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-2 text-left text-xs text-slate-800 hover:bg-slate-50"
                         >
                           {p}
                         </button>
@@ -1776,15 +1726,15 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   )}
                 </div>
 
-                {/* 5. Frequência (Pre-registered options + manual input) */}
+                {/* 5. Frequência */}
                 <div className="relative">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Frequência
                   </label>
                   <div className="relative mt-1">
                     <input
                       type="text"
-                      placeholder="Selecione (ex: 8/8h, 12/12h) ou digite..."
+                      placeholder="Ex: 8/8h, 12/12h"
                       value={frequencyInput}
                       onFocus={() => {
                         setShowSuggestions(false);
@@ -1794,7 +1744,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setFrequencyInput(e.target.value);
                         setActiveFieldDropdown('frequency');
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-9 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-9 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1802,24 +1752,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setActiveFieldDropdown(activeFieldDropdown === 'frequency' ? null : 'frequency')
                       }
                       className="absolute right-2 top-2 rounded-lg p-0.5 text-slate-500 hover:bg-slate-100"
-                      title="Ver frequências pré-cadastradas"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
 
                   {activeFieldDropdown === 'frequency' && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Frequências Pré-Cadastradas</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveFieldDropdown(null)}
-                          className="text-slate-400 hover:text-slate-700"
-                        >
-                          Fechar
-                        </button>
-                      </div>
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
                       {FREQUENCY_PRESETS.map((f) => (
                         <button
                           type="button"
@@ -1829,9 +1768,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setScheduleInput(f.defaultSchedule);
                             setActiveFieldDropdown(null);
                           }}
-                          className="w-full px-3 py-2 text-left text-xs hover:bg-sky-50 flex items-center justify-between border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 flex items-center justify-between"
                         >
-                          <span className="font-bold text-slate-800">{f.label}</span>
+                          <span className="font-semibold text-slate-800">{f.label}</span>
                           <span className="text-[10px] text-slate-400">{f.defaultSchedule}</span>
                         </button>
                       ))}
@@ -1839,15 +1778,15 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   )}
                 </div>
 
-                {/* 6. Horários Aprazados (Pre-registered options + manual input) */}
+                {/* 6. Horários Aprazados */}
                 <div className="relative">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Horários Aprazados
                   </label>
                   <div className="relative mt-1">
                     <input
                       type="text"
-                      placeholder="Selecione o horário ou digite..."
+                      placeholder="Ex: 06:00 - 14:00 - 22:00"
                       value={scheduleInput}
                       onFocus={() => {
                         setShowSuggestions(false);
@@ -1857,7 +1796,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setScheduleInput(e.target.value);
                         setActiveFieldDropdown('schedule');
                       }}
-                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-9 text-base sm:text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-9 text-sm bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1865,24 +1804,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         setActiveFieldDropdown(activeFieldDropdown === 'schedule' ? null : 'schedule')
                       }
                       className="absolute right-2 top-2 rounded-lg p-0.5 text-slate-500 hover:bg-slate-100"
-                      title="Ver horários aprazados pré-cadastrados"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
 
                   {activeFieldDropdown === 'schedule' && (
-                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl border border-slate-200 z-30">
-                      <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Horários Pré-Cadastrados</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveFieldDropdown(null)}
-                          className="text-slate-400 hover:text-slate-700"
-                        >
-                          Fechar
-                        </button>
-                      </div>
+                    <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 border border-slate-200/80 shadow-sm z-30 divide-y divide-slate-100">
                       {SCHEDULE_PRESETS.map((s) => (
                         <button
                           type="button"
@@ -1891,7 +1819,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             setScheduleInput(s);
                             setActiveFieldDropdown(null);
                           }}
-                          className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-sky-50 border-b border-slate-50 last:border-none"
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-50"
                         >
                           {s}
                         </button>
@@ -1904,28 +1832,29 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               <button
                 type="submit"
                 onClick={() => setActiveFieldDropdown(null)}
-                className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-sky-600 py-2.5 text-xs font-bold text-white shadow hover:bg-sky-700 transition"
+                className="w-full mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
               >
-                <Plus className="w-4 h-4" /> Adicionar à Prescrição e Analisar
+                <Plus className="w-4 h-4" /> Incluir na Prescrição
               </button>
             </form>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Primary Action Button: Solid Blue ("Analisar Prescrição") + Discreet Secondary Save Link */}
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={runClinicalAnalysis}
                 disabled={loadingAI}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 py-3.5 px-4 text-xs sm:text-sm font-black text-white shadow-xl hover:from-amber-600 hover:to-orange-700 transition disabled:opacity-50"
+                className="w-full sm:flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-3 px-4 text-sm font-semibold text-white hover:bg-blue-700 transition disabled:opacity-50"
               >
                 {loadingAI ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Analisando ({prescriptionItems.length} itens)...</span>
+                    <span>Analisando Prescrição...</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Executar Análise ({prescriptionItems.length} itens)</span>
+                    <Stethoscope className="w-4 h-4" />
+                    <span>Analisar Prescrição</span>
                   </>
                 )}
               </button>
@@ -1933,69 +1862,68 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               <button
                 type="button"
                 onClick={handleSaveToPrescriptions}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-sky-700 py-3.5 px-4 text-xs sm:text-sm font-black text-white shadow-xl hover:bg-sky-800 transition"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-3 px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
               >
-                <Bookmark className="w-4 h-4" />
-                <span>Salvar Receita / Prescrição</span>
+                <Bookmark className="w-4 h-4 text-slate-500" />
+                <span>Salvar</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* Right 1 Col: Analysis Results */}
-        <div className="space-y-6">
-          <div className="rounded-3xl bg-white p-5 shadow-sm border border-slate-200 sticky top-20">
-            <h2 className="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-rose-600" /> Parecer Clínico Farmacêutico
+        <div className="space-y-5">
+          <div className="rounded-xl bg-white p-5 border border-slate-200/80 sticky top-20">
+            <h2 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-slate-600" /> Parecer Clínico
             </h2>
 
             {analysisResult ? (
               <div className="space-y-4 text-xs sm:text-sm">
-                {/* Summary & Evaluated Drugs Checklist */}
-                <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-200 space-y-2">
+                {/* Summary & Evaluated Drugs */}
+                <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-slate-500">
-                      Medicamentos Identificados na Análise ({prescriptionItems.length})
+                    <span className="text-[11px] font-semibold uppercase text-slate-500">
+                      Itens Avaliados ({prescriptionItems.length})
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
                         analysisResult.requiredIntervention
                           ? 'bg-rose-100 text-rose-800'
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
-                      {analysisResult.requiredIntervention ? 'Requer Intervenção' : 'Prescrição Segura'}
+                      {analysisResult.requiredIntervention ? 'Requer Revisão' : 'Sem Conflitos Graves'}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {prescriptionItems.map((it) => (
                       <span
                         key={it.id}
-                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 border border-slate-200 shadow-2xs"
+                        className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-medium text-slate-800 border border-slate-200/80"
                       >
-                        <Pill className="w-3 h-3 text-sky-600" />
-                        {it.drugName} <span className="text-slate-400 font-normal">({it.dose})</span>
+                        {it.drugName} <span className="text-slate-400">({it.dose})</span>
                       </span>
                     ))}
                   </div>
                   {analysisResult.interventionSummary && (
-                    <p className="text-xs text-slate-600 pt-1 border-t border-slate-200/80">
+                    <p className="text-xs text-slate-600 pt-1.5 border-t border-slate-200/80">
                       {safeText(analysisResult.interventionSummary)}
                     </p>
                   )}
                 </div>
 
-                {/* Allergy Matches (Alerts in Red) */}
+                {/* Allergy Matches */}
                 {analysisResult.allergyRisks && analysisResult.allergyRisks.length > 0 && (
-                  <div className="rounded-2xl bg-rose-50 p-4 border-2 border-rose-400 shadow-sm space-y-2">
-                    <div className="flex items-center gap-2 text-rose-700 font-black">
-                      <AlertTriangle className="w-4 h-4 shrink-0" /> ALERTA CRÍTICO DE ALERGIA!
+                  <div className="rounded-xl bg-rose-50 p-3.5 border border-rose-200 space-y-2">
+                    <div className="flex items-center gap-1.5 text-rose-800 font-semibold text-xs">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" /> Alerta de Alergia
                     </div>
                     {analysisResult.allergyRisks.map((ar: any, idx: number) => (
-                      <div key={idx} className="space-y-1 text-slate-800 border-t border-rose-200 pt-2 first:border-none first:pt-0">
-                        <p className="font-bold text-rose-900">{safeText(ar.drug)}</p>
+                      <div key={idx} className="space-y-1 text-slate-800 border-t border-rose-200/70 pt-2 first:border-none first:pt-0">
+                        <p className="font-semibold text-rose-900 text-xs">{safeText(ar.drug)}</p>
                         <p className="text-rose-800 text-xs">{safeText(ar.allergyMatch || ar.issue)}</p>
-                        <p className="text-[11px] font-bold text-rose-700 mt-1">
+                        <p className="text-[11px] font-medium text-rose-700 mt-0.5">
                           {safeText(ar.recommendation || ar.suggestion)}
                         </p>
                       </div>
@@ -2005,7 +1933,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
                 {/* Interactions */}
                 <div className="space-y-2">
-                  <h3 className="font-bold text-slate-900">Interações Medicamentosas</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Interações Medicamentosas
+                  </h3>
                   {analysisResult.interactions && analysisResult.interactions.length > 0 ? (
                     analysisResult.interactions.map((inter: any, idx: number) => {
                       const d1 = safeText(inter.drug1);
@@ -2019,19 +1949,19 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                       return (
                         <div
                           key={idx}
-                          className={`rounded-2xl p-3.5 border text-xs ${
+                          className={`rounded-xl p-3.5 border text-xs ${
                             isSevere
-                              ? 'bg-rose-50 border-rose-300'
-                              : 'bg-amber-50 border-amber-200'
+                              ? 'bg-rose-50/70 border-rose-200'
+                              : 'bg-amber-50/70 border-amber-200'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="font-bold text-slate-900">
+                            <span className="font-semibold text-slate-900">
                               {d1} {d2 ? `+ ${d2}` : ''}
                             </span>
                             <span
-                              className={`rounded px-2 py-0.5 text-[10px] font-extrabold uppercase shrink-0 ${
-                                isSevere ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'
+                              className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase shrink-0 ${
+                                isSevere ? 'bg-rose-600 text-white' : 'bg-amber-600 text-white'
                               }`}
                             >
                               {sev}
@@ -2044,35 +1974,35 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                             </p>
                           )}
                           {mgmt && (
-                            <p className="text-[11px] font-semibold text-slate-800 mt-1">
-                              <strong>Conduta Farmacêutica:</strong> {mgmt}
+                            <p className="text-[11px] font-medium text-slate-800 mt-1">
+                              <strong>Conduta:</strong> {mgmt}
                             </p>
                           )}
                         </div>
                       );
                     })
                   ) : (
-                    <div className="rounded-2xl bg-emerald-50 p-3 text-xs text-emerald-800 font-medium border border-emerald-200">
-                      Nenhuma interação medicamentosa clinicamente significativa detectada entre os{' '}
-                      {prescriptionItems.length} itens prescritos.
+                    <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200/80">
+                      Nenhuma interação clinicamente significativa identificada entre os{' '}
+                      {prescriptionItems.length} itens.
                     </div>
                   )}
                 </div>
 
                 {/* ANVISA Prescription Retention */}
                 {analysisResult.prescriptionRetention && (
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-200 space-y-2">
-                    <h3 className="font-bold text-slate-900 mb-1">
-                      Exigência e Retenção de Receita (ANVISA)
+                  <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 space-y-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Dispensação & Retenção (ANVISA)
                     </h3>
                     {typeof analysisResult.prescriptionRetention === 'string' ? (
-                      <p className="text-slate-700 font-medium">{analysisResult.prescriptionRetention}</p>
+                      <p className="text-slate-700 text-xs">{analysisResult.prescriptionRetention}</p>
                     ) : Array.isArray(analysisResult.prescriptionRetention) ? (
                       analysisResult.prescriptionRetention.map((item: any, i: number) => (
                         <div key={i} className="text-xs text-slate-700 border-t border-slate-200/70 pt-1.5 first:border-none first:pt-0">
-                          <p className="font-bold text-slate-900">
+                          <p className="font-semibold text-slate-900">
                             {safeText(item.drug || 'Medicamento')}:{' '}
-                            <span className="text-rose-700">{safeText(item.documentType || item.regulation)}</span>
+                            <span className="font-normal text-slate-700">{safeText(item.documentType || item.regulation)}</span>
                           </p>
                           {item.note && <p className="text-[11px] text-slate-500">{safeText(item.note)}</p>}
                         </div>
@@ -2092,16 +2022,16 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                         )}
                       </div>
                     ) : (
-                      <p className="text-slate-700 font-medium">{safeText(analysisResult.prescriptionRetention)}</p>
+                      <p className="text-slate-700 text-xs">{safeText(analysisResult.prescriptionRetention)}</p>
                     )}
                   </div>
                 )}
 
                 {/* Therapeutic Adjustments */}
                 {analysisResult.therapeuticAdjustments && (
-                  <div className="rounded-2xl bg-sky-50 p-3.5 border border-sky-200">
-                    <h3 className="font-bold text-sky-900 mb-1.5">
-                      Ajustes Terapêuticos & Revisão Posológica
+                  <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Revisão Posológica
                     </h3>
                     <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
                       {Array.isArray(analysisResult.therapeuticAdjustments) ? (
@@ -2124,37 +2054,39 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   </div>
                 )}
 
-                <div className="space-y-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleSaveToPrescriptions}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-xs font-black text-white shadow-md hover:bg-sky-700 transition"
-                  >
-                    <Bookmark className="w-4 h-4" /> Salvar em Receitas
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportCurrentPrescriptionPDF}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-xs font-black text-white shadow hover:bg-slate-800 transition"
-                  >
-                    <Download className="w-4 h-4 text-sky-300" /> Exportar Prescrição Analisada (PDF)
-                  </button>
-
+                <div className="space-y-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={handleRegisterIntervention}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-100 border border-slate-200 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
                   >
-                    <Send className="w-3.5 h-3.5 text-emerald-600" /> Registrar como Intervenção Farmacêutica
+                    <Send className="w-3.5 h-3.5" /> Registrar Intervenção
                   </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveToPrescriptions}
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                    >
+                      <Bookmark className="w-3.5 h-3.5 text-slate-500" /> Salvar
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleExportCurrentPrescriptionPDF}
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-500" /> Exportar PDF
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
-              <div className="text-center py-10 text-slate-400 space-y-2">
-                <Sparkles className="mx-auto h-8 w-8 text-slate-300" />
-                <p className="text-xs">
-                  Tire uma foto da receita ou clique em <strong>Executar Análise</strong> para visualizar o parecer clínico de todos os medicamentos prescritos.
+              <div className="text-center py-8 text-slate-400 space-y-2">
+                <Stethoscope className="mx-auto h-7 w-7 text-slate-300" />
+                <p className="text-xs text-slate-500">
+                  Adicione medicamentos ou escaneie uma receita e toque em <strong>Analisar Prescrição</strong>.
                 </p>
               </div>
             )}

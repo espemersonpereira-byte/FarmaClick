@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { User, Camera, Download, Wifi, CheckCircle2, Smartphone, LogOut, Mail, Lock, Trash2, AlertTriangle } from 'lucide-react';
+import {
+  User,
+  Camera,
+  Download,
+  Wifi,
+  CheckCircle2,
+  Smartphone,
+  LogOut,
+  Trash2,
+  AlertTriangle
+} from 'lucide-react';
 import { usePWAInstall } from '../skills/pwa/usePWAInstall';
 import { PROFESSION_OPTIONS, getProfessionConfig } from '../data/professions';
 import { compressAvatarImage } from '../utils/accountStorage';
@@ -38,7 +48,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  // Sync form fields if active userProfile changes
   useEffect(() => {
     setName(userProfile.name);
     setEmail(userProfile.email || '');
@@ -83,55 +92,58 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-20 max-w-2xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Perfil do Profissional & Configurações</h1>
-          <p className="text-xs text-slate-500">
-            Gerencie suas credenciais de acesso e informações profissionais utilizadas no FarmaClick.
-          </p>
-        </div>
-
+    <div className="space-y-5 pb-20 max-w-2xl mx-auto">
+      {/* Direct Page Header */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-slate-900 tracking-tight">Perfil</h1>
         <button
           type="button"
           onClick={onLogout}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
         >
-          <LogOut className="w-4 h-4" />
-          <span>Sair da Conta</span>
+          <LogOut className="w-3.5 h-3.5 text-slate-500" />
+          <span>Sair</span>
         </button>
       </div>
 
       {savedSuccess && (
-        <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-xs font-bold text-emerald-800 border border-emerald-200">
+        <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800 border border-emerald-200">
           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          Perfil e dados da conta atualizados com sucesso!
+          Dados atualizados com sucesso.
         </div>
       )}
 
-      {/* Profile Card */}
-      <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-200">
-        <form onSubmit={handleSave} className="space-y-4">
-          <div className="flex flex-col items-center gap-3 pb-4 border-b border-slate-100">
-            <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-sky-500 bg-sky-50 shadow-md">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-sky-600">
-                  {name ? name.charAt(0).toUpperCase() : <User className="h-10 w-10 text-sky-400" />}
-                </div>
-              )}
+      {/* iOS Settings-Style Grouped Profile Form */}
+      <form onSubmit={handleSave} className="space-y-4">
+        <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+          {/* Avatar Header Row */}
+          <div className="p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="relative h-14 w-14 overflow-hidden rounded-full border border-slate-200 bg-slate-100 shrink-0">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-slate-600">
+                    {name ? name.charAt(0).toUpperCase() : <User className="h-6 w-6 text-slate-400" />}
+                  </div>
+                )}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{name || 'Profissional'}</p>
+                <p className="text-xs text-slate-500">{profession}</p>
+              </div>
             </div>
+
             <div className="flex items-center gap-2">
-              <label className="cursor-pointer rounded-xl bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-600 hover:bg-sky-100 transition">
-                <Camera className="inline w-3.5 h-3.5 mr-1" /> Alterar Foto de Perfil
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                <Camera className="inline w-3.5 h-3.5 mr-1 text-slate-500" /> Foto
                 <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
               </label>
               {avatarUrl && (
                 <button
                   type="button"
                   onClick={() => setAvatarUrl('')}
-                  className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 transition"
                 >
                   Remover
                 </button>
@@ -139,88 +151,84 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Nome Completo *</label>
+          {/* Name Row */}
+          <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+            <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">Nome Completo</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">E-mail ou Usuário de Login</label>
-              <div className="relative mt-1">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Ex: nome@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Senha de Acesso</label>
-              <div className="relative mt-1">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  placeholder="Definir ou alterar senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                />
-              </div>
-            </div>
+          {/* Email Row */}
+          <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+            <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">E-mail / Usuário</label>
+            <input
+              type="text"
+              placeholder="nome@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
           </div>
 
-          <div className={profConfig.hasCouncil ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'}>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Profissão / Função *</label>
-              <select
-                value={profession}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setProfession(val);
-                  if (!getProfessionConfig(val).hasCouncil) {
-                    setRegistrationNumber('');
-                  }
-                }}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-              >
-                {PROFESSION_OPTIONS.map((opt) => (
-                  <option key={opt.label} value={opt.label}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {profConfig.hasCouncil && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  {profConfig.councilLabel || 'Registro Profissional (CRF/CRM) *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={profConfig.councilPlaceholder}
-                  value={registrationNumber}
-                  onChange={(e) => setRegistrationNumber(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                />
-              </div>
-            )}
+          {/* Password Row */}
+          <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+            <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">Senha</label>
+            <input
+              type="password"
+              placeholder="Alterar senha"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
+          {/* Profession Row */}
+          <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+            <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">Profissão / Função</label>
+            <select
+              value={profession}
+              onChange={(e) => {
+                const val = e.target.value;
+                setProfession(val);
+                if (!getProfessionConfig(val).hasCouncil) {
+                  setRegistrationNumber('');
+                }
+              }}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white text-slate-900 focus:border-blue-600 focus:outline-none"
+            >
+              {PROFESSION_OPTIONS.map((opt) => (
+                <option key={opt.label} value={opt.label}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Council Registration Row */}
+          {profConfig.hasCouncil && (
+            <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+              <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">
+                {profConfig.councilLabel || 'Registro (CRF/CRM)'}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder={profConfig.councilPlaceholder}
+                value={registrationNumber}
+                onChange={(e) => setRegistrationNumber(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+          )}
+
+          {/* Workplace Row */}
+          <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+            <label className="text-xs font-medium text-slate-600 sm:w-40 shrink-0">
               {profConfig.workplaceLabel}
             </label>
             <input
@@ -229,113 +237,88 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               placeholder={profConfig.workplacePlaceholder}
               value={workplace}
               onChange={(e) => setWorkplace(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            className="w-full mt-2 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white shadow-lg hover:bg-sky-700 transition"
-          >
-            Salvar Alterações
-          </button>
-        </form>
-      </div>
+        <button
+          type="submit"
+          className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition"
+        >
+          Salvar Alterações
+        </button>
+      </form>
 
-      {/* PWA & Offline Support Card */}
-      <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-200 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-sky-100 p-3 text-sky-600">
-            <Smartphone className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Aplicativo PWA & Suporte Offline</h2>
-            <p className="text-xs text-slate-500">O FarmaClick está otimizado para uso móvel sem zoom e com cache offline.</p>
-          </div>
+      {/* iOS Settings-Style System & Account Section */}
+      <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+        <div className="px-4 py-3 flex items-center justify-between text-xs">
+          <span className="flex items-center gap-2 font-medium text-slate-700">
+            <Smartphone className="w-4 h-4 text-slate-400" /> Modo Offline e Sincronização
+          </span>
+          <span className="flex items-center gap-1.5 font-medium text-emerald-600">
+            <Wifi className="w-3.5 h-3.5" /> Ativo
+          </span>
         </div>
 
         {isInstallable && (
-          <button
-            onClick={install}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-slate-900 py-3 text-xs font-bold text-white shadow hover:bg-slate-800 transition"
-          >
-            <Download className="w-4 h-4" /> Instalar FarmaClick no Dispositivo
-          </button>
+          <div className="px-4 py-3 flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-700">Aplicativo no Dispositivo</span>
+            <button
+              onClick={install}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+            >
+              <Download className="w-3.5 h-3.5" /> Instalar
+            </button>
+          </div>
         )}
 
         {isIOS && (
-          <div className="rounded-2xl bg-sky-50 p-4 text-xs text-sky-900 border border-sky-200 space-y-1">
-            <p className="font-bold">Instalação no iPhone / iPad (Safari):</p>
-            <p>1. Toque no botão <strong>Compartilhar</strong> na barra do Safari.</p>
-            <p>2. Role para baixo e selecione <strong>Adicionar à Tela de Início</strong>.</p>
+          <div className="px-4 py-3 text-xs text-slate-500">
+            No Safari (iOS): toque em <strong>Compartilhar</strong> e selecione <strong>Adicionar à Tela de Início</strong>.
           </div>
         )}
 
-        <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4 border border-slate-200 text-xs text-slate-700">
-          <span className="font-medium">Status de Conexão:</span>
-          <span className="flex items-center gap-1.5 font-bold text-emerald-600">
-            <Wifi className="w-4 h-4" /> Conectado & Sincronizado
-          </span>
-        </div>
-      </div>
-
-      {/* Danger Zone: Delete Account */}
-      <div className="rounded-3xl bg-rose-50/70 p-6 shadow-sm border border-rose-200 space-y-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="rounded-2xl bg-rose-100 p-3 text-rose-600 flex-shrink-0">
-              <Trash2 className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-rose-900">Excluir Conta</h2>
-              <p className="text-xs text-rose-700 mt-0.5">
-                Remove permanentemente a conta de <strong>{userProfile.name}</strong> ({userProfile.email || 'sem e-mail'}) deste dispositivo e do servidor.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {!showDeleteConfirm ? (
-          <button
-            type="button"
-            onClick={() => setShowDeleteConfirm(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-rose-600 px-5 py-3 text-xs font-bold text-white shadow hover:bg-rose-700 transition"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Excluir Minha Conta</span>
-          </button>
-        ) : (
-          <div className="rounded-2xl bg-white p-4 border border-rose-300 space-y-3 animate-in fade-in duration-150">
-            <div className="flex items-start gap-2.5 text-rose-800">
-              <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
-              <div className="text-xs space-y-1">
-                <p className="font-bold">Tem certeza que deseja excluir sua conta permanentemente?</p>
-                <p className="text-slate-600">
-                  Esta ação removerá o cadastro de <strong>{userProfile.name}</strong> e suas receitas vinculadas. Você poderá criar uma nova conta quando quiser.
+        <div className="px-4 py-3">
+          {!showDeleteConfirm ? (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="w-full flex items-center justify-between text-xs font-medium text-rose-600 hover:text-rose-700 py-0.5"
+            >
+              <span className="flex items-center gap-2">
+                <Trash2 className="w-4 h-4" /> Excluir Minha Conta
+              </span>
+              <span className="text-slate-400">{userProfile.email || userProfile.name}</span>
+            </button>
+          ) : (
+            <div className="space-y-3 py-1">
+              <div className="flex items-start gap-2 text-rose-800">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <p className="text-xs">
+                  Confirmar exclusão permanente da conta de <strong>{userProfile.name}</strong> e seus registros vinculados?
                 </p>
               </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={onDeleteAccount}
+                  className="flex-1 rounded-lg bg-rose-600 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition"
+                >
+                  Excluir Permanentemente
+                </button>
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 rounded-xl bg-slate-100 py-2.5 px-4 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={onDeleteAccount}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 px-4 text-xs font-bold text-white shadow hover:bg-rose-700 transition"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Sim, Excluir Conta Permanentemente</span>
-              </button>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
 };
-

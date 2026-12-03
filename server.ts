@@ -67,16 +67,22 @@ const COMMON_HOSPITAL_DRUGS = [
   'Budesonida', 'Salbutamol', 'Fenoterol', 'Ipratrópio', 'Atrovent', 'Berotec', 'Aerolin', 'Aminofilina',
   'Acetilcisteína', 'Ambroxol', 'Loratadina', 'Desloratadina', 'Dexclorfeniramina', 'Fexofenadina',
   'Cetoprofeno', 'Ibuprofeno', 'Diclofenaco', 'Nimesulida', 'Meloxicam', 'Celecoxibe', 'Cetorolaco',
-  'Escopolamina', 'Buscopan', 'Simeticona', 'Luftal', 'Lactulose', 'Bisacodil', 'Loperamida',
+  'Butilbrometo de Escopolamina', 'Escopolamina', 'Buscopan', 'Simeticona', 'Luftal', 'Lactulose', 'Bisacodil', 'Loperamida',
   'Levotiroxina', 'Puran T4', 'Tiamina', 'Complexo B', 'Ácido Fólico', 'Sulfato Ferroso', 'Vitamina C',
-  'Cloreto de Sódio 0,9%', 'Soro Fisiológico 0,9%', 'Soro Glicosado 5%', 'Ringer Lactato',
+  'CLORETO DE SÓDIO 0,9%', 'Cloreto de Sódio 0,9%', 'Soro Fisiológico 0,9%', 'Soro Glicosado 5%', 'Ringer Lactato',
   'Glicose 50%', 'Glicose 25%', 'Cloreto de Potássio', 'Sulfato de Magnésio', 'Gluconato de Cálcio',
   'Bicarbonato de Sódio', 'Noradrenalina', 'Norepinefrina', 'Adrenalina', 'Epinefrina', 'Dobutamina',
   'Dopamina', 'Vasopressina', 'Nitroprussiato de Sódio', 'Nitroglicerina'
 ];
 
-function normalizeText(str: string): string {
+function normalizeClinicalTerm(str: string): string {
   return (str || '')
+    .replace(/cedreto\s+de\s+s[oó]dio\s*(?:0[,.]?9\s*%?)?/gi, 'CLORETO DE SÓDIO 0,9%')
+    .replace(/\bescopolan\b/gi, 'Butilbrometo de Escopolamina');
+}
+
+function normalizeText(str: string): string {
+  return normalizeClinicalTerm(str || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -109,7 +115,7 @@ function inferRouteFromLine(line: string): string {
 
 // Real OCR text parser that extracts patient name, bed, ward, age, prescriber and prescribed items from raw OCR lines
 function parsePrescriptionFromOcrText(rawText: string) {
-  const lines = (rawText || '')
+  const lines = normalizeClinicalTerm(rawText || '')
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter((l) => l.length > 1);
@@ -783,9 +789,9 @@ Retorne estritamente um objeto JSON válido com o formato:
             .filter((it: any) => it && typeof it.drugName === 'string' && it.drugName.trim().length > 0)
             .map((it: any, idx: number) => ({
               id: `photo-${Date.now()}-${idx}`,
-              drugName: it.drugName.trim(),
+              drugName: normalizeClinicalTerm(it.drugName.trim()),
               dose: (it.dose || 'Conforme prescrição').trim(),
-              posology: (it.posology || 'Conforme prescrição médica').trim(),
+              posology: normalizeClinicalTerm((it.posology || 'Conforme prescrição médica').trim()),
               frequency: (it.frequency || 'Conforme prescrição').trim(),
               schedule: (it.schedule || inferScheduleFromFrequency(it.frequency || it.posology || '')).trim(),
               route: (it.route || inferRouteFromLine(it.posology || '')).trim()

@@ -1,4 +1,5 @@
 import { SavedPrescription } from '../components/PrescriptionsTab';
+import { normalizeClinicalDrugName } from '../data/medications';
 
 const LOCAL_STORAGE_KEY = 'farmaclick_prescriptions';
 const DELETED_IDS_KEY = 'farmaclick_deleted_prescription_ids';
@@ -6,6 +7,18 @@ const IDB_NAME = 'farmaclick_clinical_db';
 const IDB_STORE = 'prescriptions';
 const IDB_ACCOUNTS_STORE = 'accounts';
 const IDB_VERSION = 2;
+
+function sanitizePrescription(p: SavedPrescription): SavedPrescription {
+  if (!p || !Array.isArray(p.items)) return p;
+  return {
+    ...p,
+    items: p.items.map((item) => ({
+      ...item,
+      drugName: normalizeClinicalDrugName(item.drugName || ''),
+      posology: normalizeClinicalDrugName(item.posology || '')
+    }))
+  };
+}
 
 function getDeletedIds(): Set<string> {
   try {
@@ -129,7 +142,9 @@ export function readPrescriptionsSyncFromLocal(): SavedPrescription[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     const deleted = getDeletedIds();
-    return Array.isArray(parsed) ? parsed.filter((p) => p && p.id && !deleted.has(p.id)) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((p) => p && p.id && !deleted.has(p.id)).map(sanitizePrescription)
+      : [];
   } catch {
     return [];
   }
@@ -137,7 +152,7 @@ export function readPrescriptionsSyncFromLocal(): SavedPrescription[] {
 
 export function writePrescriptionsSafeToLocal(list: SavedPrescription[]): void {
   const deleted = getDeletedIds();
-  const cleanList = list.filter((p) => p && p.id && !deleted.has(p.id));
+  const cleanList = list.filter((p) => p && p.id && !deleted.has(p.id)).map(sanitizePrescription);
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cleanList));
   } catch {
@@ -180,8 +195,9 @@ export async function loadAllSavedPrescriptions(): Promise<SavedPrescription[]> 
   const map = new Map<string, SavedPrescription>();
 
   for (const source of [idbList, serverList, localList]) {
-    for (const item of source) {
-      if (!item || !item.id || deleted.has(item.id)) continue;
+    for (const rawItem of source) {
+      if (!rawItem || !rawItem.id || deleted.has(rawItem.id)) continue;
+      const item = sanitizePrescription(rawItem);
       const existing = map.get(item.id);
       if (!existing) {
         map.set(item.id, item);

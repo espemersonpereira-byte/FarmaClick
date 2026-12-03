@@ -732,8 +732,72 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     pregnancyCategory: 'D',
     retentionRule: 'Venda sob prescrição médica',
     symptoms: ['pressão alta', 'hipertensão', 'dor de cabeça tensional']
+  },
+  {
+    id: 'med-9',
+    name: 'Butilbrometo de Escopolamina',
+    activePrinciple: 'butilbrometo de escopolamina',
+    registrationNumber: '103670096',
+    registrationExpiry: '08/2030',
+    laboratory: 'BOEHRINGER INGELHEIM DO BRASIL QUÍMICA E FARMACÊUTICA LTDA.',
+    activePresentationsCount: 3,
+    presentations: [
+      '10 MG Drágea - Caixa com Blíster X 20',
+      '10 MG/ML Solução Oral Gotas - Frasco 20 ML',
+      '20 MG/ML Solução Injetável IV/IM - Caixa com 5 Ampolas X 1 ML'
+    ],
+    brandNames: ['Buscopan', 'Butilbrometo de Escopolamina'],
+    category: 'Referência',
+    tarja: 'Livre',
+    therapeuticClass: 'ANTIESPASMÓDICOS E ANTICOLINÉRGICOS',
+    indication:
+      'Tratamento de espasmos agudos do trato gastrointestinal, biliar e geniturinário, incluindo cólicas biliares e renais.',
+    mechanism: 'Ação antimuscarínica periférica sobre a musculatura lisa visceral gastrointestinal, biliar e geniturinária.',
+    dosageForm: '10 MG Drágea • 10 MG/ML Solução Oral (Gotas) • 20 MG/ML Solução Injetável (1 ML)',
+    contraindications: ['Miastenia gravis', 'Megacólon', 'Glaucoma de ângulo fechado não tratado', 'Taquicardia'],
+    sideEffects: ['Xerostomia (boca seca)', 'Taquicardia', 'Retenção urinária', 'Distúrbios da acomodação visual'],
+    pregnancyCategory: 'C',
+    retentionRule: 'MIP - Medicamento Isento de Prescrição (Oral) / Prescrição Hospitalar (Injetável)',
+    symptoms: ['cólica', 'cólica abdominal', 'cólica menstrual', 'dor na barriga', 'espasmo abdominal']
+  },
+  {
+    id: 'med-10',
+    name: 'CLORETO DE SÓDIO 0,9%',
+    activePrinciple: 'cloreto de sódio 0,9%',
+    registrationNumber: '104910032',
+    registrationExpiry: '11/2031',
+    laboratory: 'FRESENIUS KABI BRASIL LTDA.',
+    activePresentationsCount: 4,
+    presentations: [
+      '9 MG/ML Solução Injetável IV (0,9%) - Bolsa Sistema Fechado 100 ML',
+      '9 MG/ML Solução Injetável IV (0,9%) - Bolsa Sistema Fechado 250 ML',
+      '9 MG/ML Solução Injetável IV (0,9%) - Bolsa Sistema Fechado 500 ML',
+      '9 MG/ML Solução Injetável IV (0,9%) - Ampola Plástica 10 ML'
+    ],
+    brandNames: ['Soro Fisiológico 0,9%', 'Cloreto de Sódio 0,9%'],
+    category: 'Genérico',
+    tarja: 'Vermelha',
+    isHospitalRestricted: true,
+    therapeuticClass: 'SOLUÇÕES HIDROELETROLÍTICAS E DILUENTES PARENTAIS',
+    indication:
+      'Reposição hidroeletrolítica parenteral, expansão volêmica isotônica e veículo/diluente para reconstituição e infusão intravenosa de medicamentos.',
+    mechanism: 'Restauração da volemia extracelular e equilíbrio osmótico de íons sódio e cloreto.',
+    dosageForm: '0,9% (9 MG/ML) Solução Injetável IV - Ampola 10 ML e Bolsas 100 ML, 250 ML, 500 ML e 1000 ML',
+    contraindications: ['Hipernatremia grave', 'Hipercloremia', 'Estados de sobrecarga hídrica descompensada'],
+    sideEffects: ['Hipervolemia', 'Acidose metabólica hiperclorêmica (em grandes volumes)', 'Edema periférico'],
+    pregnancyCategory: 'A',
+    retentionRule: 'Uso restrito a hospitais e serviços de saúde (Solução Parenteral)',
+    symptoms: ['desidratação', 'reposição volêmica', 'diluente intravenoso']
   }
 ];
+
+export function normalizeClinicalDrugName(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/cedreto\s+de\s+s[oó]dio\s*(?:0[,.]?9\s*%?)?/gi, 'CLORETO DE SÓDIO 0,9%')
+    .replace(/\bescopolan\b/gi, 'Butilbrometo de Escopolamina')
+    .trim();
+}
 
 export interface InterventionLog {
   id: string;
