@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Medication } from '../data/medications';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
+import { getRealisticTarjaBadge, recordRecentConsultedMedication } from './CapsuleLogo';
 
 interface MedicationsTabProps {
   medications: Medication[];
@@ -76,11 +77,13 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
 
       const matchesCategory = selectedCategory === 'todos' || med.category === selectedCategory;
 
+      const tarjaInfo = getRealisticTarjaBadge(med);
       const matchesTarja =
         selectedTarja === 'todas' ||
-        (selectedTarja === 'Preta' && med.tarja === 'Preta') ||
-        (selectedTarja === 'Vermelha' && med.tarja.includes('Vermelha')) ||
-        (selectedTarja === 'Livre' && med.tarja === 'Livre');
+        (selectedTarja === 'Preta' && tarjaInfo.label === 'Tarja Preta') ||
+        (selectedTarja === 'Vermelha' && tarjaInfo.label === 'Tarja Vermelha') ||
+        (selectedTarja === 'Amarela' && tarjaInfo.label === 'Tarja Amarela') ||
+        (selectedTarja === 'Livre' && tarjaInfo.label === 'Sem Tarja / MIP');
 
       const matchesSymptom =
         !symQuery ||
@@ -96,11 +99,9 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
     return filteredMeds.slice(0, visibleCount);
   }, [filteredMeds, visibleCount]);
 
-  const getSingleControlBadge = (med: Medication): string => {
-    if (med.isPsychotropic) return 'Portaria 344/98';
-    if (med.tarja === 'Preta') return 'Tarja Preta';
-    if (med.tarja === 'Livre') return 'MIP';
-    return 'Tarja Vermelha';
+  const handleSelectMedication = (med: Medication) => {
+    recordRecentConsultedMedication(med);
+    setSelectedMed(med);
   };
 
   const handleAnvisaLookup = async (queryName: string) => {
@@ -298,7 +299,7 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 <ShieldAlert className="w-3.5 h-3.5 text-slate-500" /> Controle / Tarja
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {['todas', 'Preta', 'Vermelha', 'Livre'].map((tarja) => (
+                {['todas', 'Preta', 'Vermelha', 'Amarela', 'Livre'].map((tarja) => (
                   <button
                     key={tarja}
                     type="button"
@@ -312,7 +313,11 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    {tarja === 'todas' ? 'Todas' : `Tarja ${tarja}`}
+                    {tarja === 'todas'
+                      ? 'Todas'
+                      : tarja === 'Livre'
+                        ? 'Sem Tarja / MIP'
+                        : `Tarja ${tarja}`}
                   </button>
                 ))}
               </div>
@@ -327,16 +332,16 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
         </div>
       )}
 
-      {/* Clean Clinical Medication List: Only Drug Name + Active Principle + 1 Discreet Right-Aligned Badge */}
+      {/* Clean Clinical Medication List: Only Drug Name + Active Principle + Realistic Packaging Tarja Badge */}
       {displayedMeds.length > 0 ? (
         <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           {displayedMeds.map((med) => {
-            const controlBadge = getSingleControlBadge(med);
+            const tarjaBadge = getRealisticTarjaBadge(med);
             return (
               <button
                 key={med.id}
                 type="button"
-                onClick={() => setSelectedMed(med)}
+                onClick={() => handleSelectMedication(med)}
                 className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-50 transition"
               >
                 <div className="min-w-0 flex-1">
@@ -348,8 +353,8 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                   </p>
                 </div>
 
-                <span className="shrink-0 rounded-md bg-slate-100 border border-slate-200/80 px-2.5 py-1 text-xs font-medium text-slate-700">
-                  {controlBadge}
+                <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs ${tarjaBadge.className}`}>
+                  {tarjaBadge.label}
                 </span>
               </button>
             );
@@ -400,8 +405,8 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                   <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
                     {selectedMed.category}
                   </span>
-                  <span className="rounded-md bg-slate-100 border border-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                    {getSingleControlBadge(selectedMed)}
+                  <span className={`rounded-md px-2 py-0.5 text-[11px] ${getRealisticTarjaBadge(selectedMed).className}`}>
+                    {getRealisticTarjaBadge(selectedMed).label}
                   </span>
                 </div>
                 <h2 className="mt-2 text-lg font-bold text-slate-900">{selectedMed.name}</h2>

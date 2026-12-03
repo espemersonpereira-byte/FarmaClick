@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Pill,
   MoreVertical,
   User,
   Stethoscope,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PROFESSION_OPTIONS, getProfessionConfig } from '../data/professions';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
+import { CapsuleLogo } from './CapsuleLogo';
 
 interface UserProfile {
   id?: string;
@@ -41,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
   onUpdateProfile,
   onLogout,
   onDeleteAccount,
+  activeTab,
   setActiveTab
 }) => {
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -71,6 +72,11 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
 
+  // Smart Header: Display full header (bicolor capsule + "FarmaClick" + user info) only on the Home ("inicio") tab
+  if (activeTab !== 'inicio' && !showProfileModal) {
+    return null;
+  }
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateProfile({
@@ -98,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80 text-slate-900">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5">
-        {/* Left: Avatar + Professional Identity */}
+        {/* Left: Avatar + Bicolor Capsule Logo + Professional Identity */}
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
@@ -125,8 +131,8 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <Pill className="w-4 h-4 text-blue-600" />
-                <span className="font-semibold tracking-tight text-slate-900 text-base">FarmaClick</span>
+                <CapsuleLogo size="sm" />
+                <span className="font-bold tracking-tight text-slate-900 text-base">FarmaClick</span>
               </div>
               <span className="rounded bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hidden sm:inline-block">
                 {currentProfConfig.workplaceType === 'drogaria' ? 'Drogaria' : 'Clínico'}

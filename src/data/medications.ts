@@ -689,7 +689,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
       '40 MG Pó Liofilizado para Solução Injetável IV - Caixa com 1 Frasco-Ampola + Diluente 10 ML'
     ],
     brandNames: ['Losec Mups', 'Peprazol', 'Gastrium'],
-    category: 'Referência',
+    category: 'Genérico',
     tarja: 'Vermelha',
     therapeuticClass: 'ANTIULCEROSOS',
     indication:
@@ -720,7 +720,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
       '100 MG Comprimido Revestido - Caixa com Blíster X 30'
     ],
     brandNames: ['Cozaar', 'Aradois', 'Corus'],
-    category: 'Referência',
+    category: 'Genérico',
     tarja: 'Vermelha',
     therapeuticClass: 'ANTI-HIPERTENSIVOS',
     indication:

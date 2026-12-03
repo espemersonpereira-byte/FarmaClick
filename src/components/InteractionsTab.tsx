@@ -919,6 +919,17 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
   useSwipeBackInterceptor(showCameraModal, stopLiveCamera);
 
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('farmaclick_auto_start_camera') === 'true') {
+        sessionStorage.removeItem('farmaclick_auto_start_camera');
+        startLiveCamera();
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const captureFromLiveCamera = () => {
     if (!videoRef.current) return;
     const canvas = document.createElement('canvas');
