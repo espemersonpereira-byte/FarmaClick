@@ -383,24 +383,24 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
 
   if (step === 'splash') {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-slate-50 text-slate-900 overflow-y-auto">
-        {/* Top Hero: Deep Navy Background with Free-Floating Bicolor Capsule & White Title */}
-        <div className="w-full bg-gradient-to-b from-slate-900 via-sky-950 to-slate-900 px-6 pt-14 pb-12 text-center flex flex-col items-center justify-center shrink-0">
-          <div className="mb-4">
-            <CapsuleLogo size="xl" animated />
+      <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 overflow-y-auto">
+        <div className="min-h-screen flex flex-col justify-center px-6 py-8 max-w-sm w-full mx-auto">
+          {/* Capsule + Title + Subtitle */}
+          <div className="text-center flex flex-col items-center">
+            <div className="mb-4">
+              <CapsuleLogo size="xl" animated />
+            </div>
+
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+              FarmaClick
+            </h1>
+            <p className="mt-1.5 text-xs font-medium uppercase tracking-widest text-slate-500">
+              Referência Farmacêutica & Prescrição Clínica
+            </p>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-white">
-            FarmaClick
-          </h1>
-          <p className="mt-1.5 text-xs font-medium uppercase tracking-widest text-sky-200/80">
-            Referência Farmacêutica & Prescrição Clínica
-          </p>
-        </div>
-
-        {/* Bottom Content on Light Clinical Background (bg-slate-50) */}
-        <div className="flex-1 flex flex-col items-center justify-between px-6 py-7 max-w-sm w-full mx-auto">
-          <div className="grid grid-cols-2 gap-3 text-left w-full">
+          {/* Feature Cards */}
+          <div className="mt-7 grid grid-cols-2 gap-3 text-left w-full">
             <div className="rounded-xl bg-white p-4 border border-slate-200/80">
               <ShieldCheck className="h-5 w-5 text-blue-600 mb-2" />
               <h2 className="text-xs font-semibold text-slate-900">Catálogo ANVISA</h2>
@@ -413,7 +413,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
             </div>
           </div>
 
-          <div className="w-full pt-8 pb-2 space-y-2.5">
+          {/* Primary Actions close to cards */}
+          <div className="mt-6 w-full space-y-2.5">
             <button
               onClick={() => {
                 setAuthMode('login');
@@ -457,10 +458,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
         }
       }}
     >
-      <div className="fixed inset-0 z-50 flex flex-col bg-slate-50 overflow-y-auto">
-        {/* Deep Navy Top Header with Floating Bicolor Capsule */}
-        <div className="w-full bg-gradient-to-b from-slate-900 via-sky-950 to-slate-900 px-4 pt-8 pb-7 text-center shrink-0">
-          <div className="max-w-md mx-auto relative flex flex-col items-center">
+      <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 overflow-y-auto">
+        <div className="min-h-screen flex flex-col justify-center px-4 py-6 max-w-md w-full mx-auto">
+          {/* Discreet Top-Left Back Button */}
+          <div className="mb-3 flex items-center">
             <button
               type="button"
               onClick={() => {
@@ -472,25 +473,26 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
                   setErrorMessage('');
                 }
               }}
-              className="absolute left-0 top-0 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/15 transition"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 transition"
             >
               <ChevronLeft className="h-4 w-4" />
               Voltar
             </button>
+          </div>
 
-            <div className="mb-2">
+          {/* Centered Capsule + Title */}
+          <div className="mb-5 text-center flex flex-col items-center">
+            <div className="mb-2.5">
               <CapsuleLogo size="lg" animated />
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-white">FarmaClick</h1>
-            <p className="text-xs text-sky-200/80 mt-0.5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">FarmaClick</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
               {authMode === 'login' ? 'Acesso Profissional' : 'Novo Cadastro'}
             </p>
           </div>
-        </div>
 
-        {/* Auth Card on Light Clinical Surface */}
-        <div className="flex-1 flex items-start justify-center p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 border border-slate-200/80 text-slate-900">
+          {/* Auth Card on Light Clinical Surface */}
+          <div className="w-full rounded-xl bg-white p-5 border border-slate-200/80 text-slate-900">
             {/* Mode Switcher Tabs */}
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
             <button

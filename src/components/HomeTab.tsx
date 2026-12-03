@@ -89,66 +89,60 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   };
 
   return (
-    <div className="space-y-5 pb-20 max-w-3xl mx-auto">
-      {/* Clean Header + Search Input */}
-      <div className="space-y-3">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Olá, {firstName}
-        </h1>
-
+    <div className="space-y-4 pb-20 max-w-3xl mx-auto">
+      {/* Prominent Search Input right below the top header */}
+      <div className="relative">
         <div className="relative">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Buscar medicamento ou princípio ativo..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-lg bg-white border border-slate-200/80 py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {searchTerm.trim() && (
-            <div className="absolute left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 z-30 text-slate-900">
-              {filteredMeds.length > 0 ? (
-                filteredMeds.map((med) => {
-                  const tarja = getRealisticTarjaBadge(med);
-                  return (
-                    <button
-                      key={med.id}
-                      type="button"
-                      onClick={() => handleOpenMedicationDetail(med)}
-                      className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-50 transition"
-                    >
-                      <div className="min-w-0 pr-3">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{med.name}</p>
-                        <p className="text-xs text-slate-500 truncate">
-                          {med.activePrinciple || med.therapeuticClass}
-                        </p>
-                      </div>
-                      <span className={`rounded-md px-2 py-0.5 text-[11px] shrink-0 ${tarja.className}`}>
-                        {tarja.label}
-                      </span>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="p-4 text-center text-xs text-slate-500">
-                  Nenhum medicamento encontrado.
-                </div>
-              )}
-            </div>
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Buscar medicamento ou princípio ativo..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-lg bg-white border border-slate-200/80 py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
         </div>
+
+        {searchTerm.trim() && (
+          <div className="absolute left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 z-30 text-slate-900">
+            {filteredMeds.length > 0 ? (
+              filteredMeds.map((med) => {
+                const tarja = getRealisticTarjaBadge(med);
+                return (
+                  <button
+                    key={med.id}
+                    type="button"
+                    onClick={() => handleOpenMedicationDetail(med)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-50 transition"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{med.name}</p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {med.activePrinciple || med.therapeuticClass}
+                      </p>
+                    </div>
+                    <span className={`rounded-md px-2 py-0.5 text-[11px] shrink-0 ${tarja.className}`}>
+                      {tarja.label}
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="p-4 text-center text-xs text-slate-500">
+                Nenhum medicamento encontrado.
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Quick Action Banner: Escanear Prescrição (OCR) */}
@@ -162,10 +156,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           }
           setActiveTab('interacoes');
         }}
-        className="w-full flex items-center justify-between gap-4 rounded-xl bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 p-4 text-left text-white hover:opacity-95 transition"
+        className="w-full flex items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 p-4 text-left text-white hover:opacity-95 transition"
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10 border border-white/15 text-sky-300">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 border border-white/15 text-sky-300">
             <ScanLine className="h-5 w-5" />
           </div>
           <div className="min-w-0">
@@ -183,72 +177,80 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </div>
       </button>
 
-      {/* Symmetric 2x2 Grid without "Perfil" (subtle colored icon containers inside clean white cards) */}
+      {/* Symmetric 2x2 Grid without "Perfil" (text-[13px] ensures full legibility without ellipsis on mobile) */}
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => setActiveTab('medicamentos')}
-          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
+          className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-              <Pill className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+              <Pill className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold text-slate-900 truncate">Medicamentos</span>
+            <span className="text-[13px] font-semibold text-slate-900 whitespace-nowrap">
+              Medicamentos
+            </span>
           </div>
-          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+          <ChevronRight className="hidden sm:block h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('interacoes')}
-          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
+          className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <Stethoscope className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <Stethoscope className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold text-slate-900 truncate">Interações</span>
+            <span className="text-[13px] font-semibold text-slate-900 whitespace-nowrap">
+              Interações
+            </span>
           </div>
-          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+          <ChevronRight className="hidden sm:block h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('receitas')}
-          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
+          className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <ClipboardList className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <ClipboardList className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="block text-sm font-semibold text-slate-900 truncate">Receitas</span>
+              <span className="block text-[13px] font-semibold text-slate-900 whitespace-nowrap">
+                Receitas
+              </span>
               {savedPrescriptionsCount > 0 && (
-                <span className="block text-xs text-slate-500">{savedPrescriptionsCount}</span>
+                <span className="block text-[11px] text-slate-500 leading-tight">{savedPrescriptionsCount}</span>
               )}
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+          <ChevronRight className="hidden sm:block h-4 w-4 text-slate-400 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('intervencoes')}
-          className="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
+          className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 transition text-left"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-              <FileText className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+              <FileText className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="block text-sm font-semibold text-slate-900 truncate">Intervenções</span>
+              <span className="block text-[13px] font-semibold text-slate-900 whitespace-nowrap">
+                Intervenções
+              </span>
               {interventions.length > 0 && (
-                <span className="block text-xs text-slate-500">{interventions.length}</span>
+                <span className="block text-[11px] text-slate-500 leading-tight">{interventions.length}</span>
               )}
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+          <ChevronRight className="hidden sm:block h-4 w-4 text-slate-400 shrink-0" />
         </button>
       </div>
 

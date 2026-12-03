@@ -368,7 +368,7 @@ export default function App() {
           setActiveTab={navigateToTab}
         />
 
-        <main className="mx-auto max-w-7xl px-4 py-6">
+        <main className="mx-auto max-w-7xl px-4 pt-3.5 pb-6">
           {activeTab === 'inicio' && (
             <HomeTab
               setActiveTab={navigateToTab}

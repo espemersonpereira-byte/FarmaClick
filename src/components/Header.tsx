@@ -102,7 +102,8 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80 text-slate-900">
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80 text-slate-900">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5">
         {/* Left: Avatar + Bicolor Capsule Logo + Professional Identity */}
         <div className="flex items-center gap-3">
@@ -237,11 +238,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+    </header>
 
-      {/* Expanded Profile Modal */}
+      {/* Expanded Profile Modal (rendered outside sticky/backdrop-blur header so it never clips) */}
       {showProfileModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 border border-slate-200/80 text-slate-900">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl bg-white p-5 border border-slate-200/80 text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-semibold text-slate-900">Perfil Profissional</h3>
               <button
@@ -404,6 +406,6 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 };
