@@ -247,9 +247,55 @@ export const InterventionsTab: React.FC<InterventionsTabProps> = ({
           ))}
         </div>
       ) : (
-        <div className="rounded-xl bg-white p-8 text-center text-slate-500 border border-slate-200/80">
-          <FileText className="mx-auto h-7 w-7 text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-900">Nenhuma intervenção registrada</p>
+        <div className="rounded-xl bg-white p-6 sm:p-8 text-center text-slate-500 border border-slate-200/80 space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <FileText className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <p className="text-base font-semibold text-slate-900">
+              {interventions.length === 0
+                ? 'Nenhuma intervenção registrada ainda'
+                : 'Nenhuma intervenção encontrada para esta busca'}
+            </p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {interventions.length === 0
+                ? 'Registre e documente aqui as intervenções farmacêuticas realizadas junto à equipe médica ou de enfermagem (ajustes posológicos por função renal, substituição por incompatibilidade ou prevenção de interações graves) para acompanhar o desfecho clínico e exportar relatórios em PDF.'
+                : 'Tente buscar por outro nome de paciente, medicamento ou profissional.'}
+            </p>
+          </div>
+
+          {interventions.length === 0 && (
+            <>
+              {/* Visual Example Card inside Empty State */}
+              <div className="max-w-lg mx-auto rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 text-left space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Exemplo de Intervenção Farmacêutica
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-200">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Aceita
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-900">
+                  Paciente Exemplo • UTI Adulto (Amoxicilina + Clavulanato, Clonazepam)
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  <strong>Conduta:</strong> Ajuste de dose de antimicrobiano para 500/125mg 12/12h devido a ClCr de 28 mL/min e monitoramento de sedação.
+                </p>
+              </div>
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowNewModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Registrar Primeira Intervenção</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

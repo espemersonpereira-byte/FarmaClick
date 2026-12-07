@@ -45,6 +45,7 @@ export interface UserProfile {
 
 interface SplashScreenProps {
   onComplete: (profile: UserProfile) => void;
+  onStartDemo?: () => void;
 }
 
 export function getSavedAccountsLocal(): UserProfile[] {
@@ -55,7 +56,7 @@ export function upsertSavedAccountLocal(profile: UserProfile): UserProfile[] {
   return upsertAccountSync(profile);
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, onStartDemo }) => {
   const [step, setStep] = useState<'splash' | 'auth'>('splash');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
@@ -83,12 +84,30 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
   const [workplace, setWorkplace] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [acceptedLgpd, setAcceptedLgpd] = useState(false);
+  const [showLgpdDetails, setShowLgpdDetails] = useState(false);
 
   // Status state
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const profConfig = getProfessionConfig(profession);
+
+  const passwordStrength = (() => {
+    const pwd = password || '';
+    if (!pwd) return { level: 0, label: '', color: 'bg-slate-200', textColor: 'text-slate-400' };
+    let score = 0;
+    if (pwd.length >= 6) score++;
+    if (pwd.length >= 8 && /[A-Za-z]/.test(pwd) && /[0-9]/.test(pwd)) score++;
+    if (pwd.length >= 8 && /[^A-Za-z0-9]/.test(pwd)) score++;
+    if (score <= 1 && pwd.length < 6) {
+      return { level: 1, label: 'Fraca (mín. 6 caracteres)', color: 'bg-rose-500', textColor: 'text-rose-600' };
+    }
+    if (score === 1 || (pwd.length >= 6 && score < 2)) {
+      return { level: 2, label: 'Média', color: 'bg-amber-500', textColor: 'text-amber-600' };
+    }
+    return { level: 3, label: 'Forte', color: 'bg-emerald-500', textColor: 'text-emerald-600' };
+  })();
 
   useEffect(() => {
     let mounted = true;
@@ -319,7 +338,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       return;
     }
     if (profConfig.hasCouncil && !registrationNumber.trim()) {
-      setErrorMessage(`Informe seu ${profConfig.councilLabel || 'Registro Profissional'}.`);
+      setErrorMessage(`Informe seu ${profConfig.councilLabel || 'Registro no Conselho (CRF)'}.`);
+      return;
+    }
+    if (!acceptedLgpd) {
+      setErrorMessage('É necessário aceitar os Termos de Uso e a Política de Privacidade (LGPD) para criar sua conta.');
       return;
     }
 
@@ -438,6 +461,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
               <UserPlus className="h-4 w-4 text-slate-600" />
               <span>Criar Conta Profissional</span>
             </button>
+
+            {onStartDemo && (
+              <button
+                type="button"
+                onClick={onStartDemo}
+                className="w-full flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 py-2.5 px-5 text-xs font-semibold text-blue-700 hover:bg-blue-100/70 transition"
+              >
+                <Eye className="h-4 w-4 text-blue-600" />
+                <span>Ver demonstração (sem criar conta)</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -804,6 +838,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
                       {showRegisterPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
+                  {password && (
+                    <div className="mt-1.5 space-y-1">
+                      <div className="grid grid-cols-3 gap-1">
+                        <div className={`h-1 rounded-full ${passwordStrength.level >= 1 ? passwordStrength.color : 'bg-slate-200'}`} />
+                        <div className={`h-1 rounded-full ${passwordStrength.level >= 2 ? passwordStrength.color : 'bg-slate-200'}`} />
+                        <div className={`h-1 rounded-full ${passwordStrength.level >= 3 ? passwordStrength.color : 'bg-slate-200'}`} />
+                      </div>
+                      <p className={`text-[11px] font-medium ${passwordStrength.textColor}`}>
+                        Força da senha: {passwordStrength.label}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -826,7 +872,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
                 {profConfig.hasCouncil && (
                   <div>
                     <label className="block text-xs font-medium text-slate-700">
-                      {profConfig.councilLabel || 'Registro Profissional *'}
+                      {profConfig.councilLabel || 'Registro no Conselho (CRF) *'}
                     </label>
                     <input
                       type="text"
@@ -854,6 +900,38 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
                 />
               </div>
 
+              {/* LGPD & Terms of Use Consent Checkbox */}
+              <div className="rounded-xl bg-slate-50 p-3 border border-slate-200/80 space-y-2">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={acceptedLgpd}
+                    onChange={(e) => setAcceptedLgpd(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 shrink-0"
+                  />
+                  <span className="leading-snug">
+                    Li e concordo com os{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowLgpdDetails((prev) => !prev)}
+                      className="font-semibold text-blue-600 hover:underline"
+                    >
+                      Termos de Uso e Política de Privacidade (LGPD)
+                    </button>{' '}
+                    *
+                  </span>
+                </label>
+
+                {showLgpdDetails && (
+                  <div className="rounded-lg bg-white p-2.5 border border-slate-200 text-[11px] text-slate-600 leading-relaxed space-y-1">
+                    <p className="font-semibold text-slate-900">Conformidade LGPD (Lei nº 13.709/2018):</p>
+                    <p>
+                      Seus dados cadastrais são utilizados exclusivamente para identificação profissional nos relatórios clínicos do FarmaClick, com isolamento por conta e opção de exclusão permanente a qualquer momento nas configurações do Perfil.
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="submit"
                 disabled={isLoading}
@@ -863,6 +941,19 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
+          )}
+
+          {onStartDemo && (
+            <div className="mt-4 pt-3 border-t border-slate-100 text-center">
+              <button
+                type="button"
+                onClick={onStartDemo}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Ver demonstração sem criar conta</span>
+              </button>
+            </div>
           )}
             </div>
           </div>

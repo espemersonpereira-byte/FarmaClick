@@ -8,6 +8,10 @@ export interface ProfessionConfig {
   workplacePlaceholder: string;
 }
 
+/**
+ * Lista única e unificada de profissões usada tanto no Cadastro quanto no Perfil e Cabeçalho.
+ * O registro no Conselho (CRF) é obrigatório SOMENTE para Farmacêutico(a).
+ */
 export const PROFESSION_OPTIONS: ProfessionConfig[] = [
   {
     label: 'Farmacêutico(a) Hospitalar / Clínico(a)',
@@ -28,50 +32,27 @@ export const PROFESSION_OPTIONS: ProfessionConfig[] = [
     workplacePlaceholder: 'Ex: Drogaria São Paulo / Farmácia Raia'
   },
   {
-    label: 'Médico(a)',
+    label: 'Farmacêutico(a) Residente',
     hasCouncil: true,
-    councilLabel: 'Registro no Conselho (CRM) *',
-    councilPlaceholder: 'Ex: CRM-SP 123456',
+    councilLabel: 'Registro no Conselho (CRF) *',
+    councilPlaceholder: 'Ex: CRF-SP 48291',
     workplaceType: 'hospital',
-    workplaceLabel: 'Nome do Hospital / Unidade *',
-    workplacePlaceholder: 'Ex: Hospital Santa Casa - Clínica Médica'
+    workplaceLabel: 'Hospital / Programa de Residência *',
+    workplacePlaceholder: 'Ex: Hospital Universitário - Residência Multiprofissional'
   },
   {
-    label: 'Enfermeiro(a)',
-    hasCouncil: true,
-    councilLabel: 'Registro no Conselho (COREN) *',
-    councilPlaceholder: 'Ex: COREN-SP 654321',
-    workplaceType: 'hospital',
-    workplaceLabel: 'Nome do Hospital / Setor *',
-    workplacePlaceholder: 'Ex: Hospital Geral - UTI Adulto'
-  },
-  {
-    label: 'Técnico(a) de Farmácia (Hospitalar)',
+    label: 'Técnico(a) / Auxiliar de Farmácia (Hospitalar)',
     hasCouncil: false,
     workplaceType: 'hospital',
     workplaceLabel: 'Nome do Hospital / Setor *',
     workplacePlaceholder: 'Ex: Hospital Santa Casa - Farmácia Hospitalar'
   },
   {
-    label: 'Técnico(a) de Farmácia (Drogaria)',
+    label: 'Técnico(a) / Auxiliar de Farmácia (Drogaria)',
     hasCouncil: false,
     workplaceType: 'drogaria',
     workplaceLabel: 'Nome da Drogaria / Farmácia *',
     workplacePlaceholder: 'Ex: Drogaria Pacheco / Farmácia Pague Menos'
-  },
-  {
-    label: 'Auxiliar de Farmácia (Hospitalar)',
-    hasCouncil: false,
-    workplaceType: 'hospital',
-    workplaceLabel: 'Nome do Hospital / Setor *',
-    workplacePlaceholder: 'Ex: Hospital Municipal - Farmácia Central'
-  },
-  {
-    label: 'Auxiliar de Farmácia (Drogaria)',
-    hasCouncil: false,
-    workplaceType: 'drogaria',
-    workplaceLabel: 'Nome da Drogaria / Farmácia *',
-    workplacePlaceholder: 'Ex: Drogaria São Paulo / Farmácia Popular'
   },
   {
     label: 'Balconista de Farmácia / Drogaria',
@@ -88,46 +69,51 @@ export const PROFESSION_OPTIONS: ProfessionConfig[] = [
     workplacePlaceholder: 'Ex: Drogaria Araújo / Farmácia Nissei'
   },
   {
-    label: 'Técnico(a) de Enfermagem',
+    label: 'Médico(a) / Residente',
+    hasCouncil: false,
+    workplaceType: 'hospital',
+    workplaceLabel: 'Nome do Hospital / Unidade *',
+    workplacePlaceholder: 'Ex: Hospital Santa Casa - Clínica Médica'
+  },
+  {
+    label: 'Enfermeiro(a)',
+    hasCouncil: false,
+    workplaceType: 'hospital',
+    workplaceLabel: 'Nome do Hospital / Setor *',
+    workplacePlaceholder: 'Ex: Hospital Geral - UTI Adulto'
+  },
+  {
+    label: 'Técnico(a) / Auxiliar de Enfermagem',
     hasCouncil: false,
     workplaceType: 'hospital',
     workplaceLabel: 'Nome do Hospital / Setor *',
     workplacePlaceholder: 'Ex: Hospital Geral - Enfermaria / Pronto Socorro'
   },
   {
-    label: 'Auxiliar de Enfermagem',
+    label: 'Estudante / Estagiário(a) de Farmácia ou Saúde',
     hasCouncil: false,
     workplaceType: 'hospital',
-    workplaceLabel: 'Nome do Hospital / Setor *',
-    workplacePlaceholder: 'Ex: Hospital Regional - Clínica Médica'
+    workplaceLabel: 'Instituição de Ensino / Local de Estágio *',
+    workplacePlaceholder: 'Ex: Faculdade de Farmácia / Hospital Escola'
   }
 ];
 
 export function getProfessionConfig(profession: string): ProfessionConfig {
-  const exact = PROFESSION_OPTIONS.find(p => p.label === profession);
+  const exact = PROFESSION_OPTIONS.find((p) => p.label === profession);
   if (exact) return exact;
 
   const lower = (profession || '').toLowerCase();
-  const isNoCouncil =
-    /t[eé]cnic|auxiliar|balconista|atendente|estagi[aá]ri|estudante/i.test(lower);
+  const isPharmacist =
+    /farmac[eê]utic/i.test(lower) &&
+    !/t[eé]cnic|auxiliar|balconista|atendente|estagi[aá]ri|estudante/i.test(lower);
   const isDrogaria =
     /drogaria|balconista|atendente|comunit[aá]ri|comercial/i.test(lower);
 
-  let councilLabel = 'Registro no Conselho (CRF/CRM) *';
-  let councilPlaceholder = 'Ex: CRF-SP 48291';
-  if (/m[eé]dic/i.test(lower)) {
-    councilLabel = 'Registro no Conselho (CRM) *';
-    councilPlaceholder = 'Ex: CRM-SP 123456';
-  } else if (/enfermeir/i.test(lower)) {
-    councilLabel = 'Registro no Conselho (COREN) *';
-    councilPlaceholder = 'Ex: COREN-SP 654321';
-  }
-
   return {
     label: profession || PROFESSION_OPTIONS[0].label,
-    hasCouncil: !isNoCouncil,
-    councilLabel,
-    councilPlaceholder,
+    hasCouncil: isPharmacist,
+    councilLabel: isPharmacist ? 'Registro no Conselho (CRF) *' : undefined,
+    councilPlaceholder: isPharmacist ? 'Ex: CRF-SP 48291' : undefined,
     workplaceType: isDrogaria ? 'drogaria' : 'hospital',
     workplaceLabel: isDrogaria ? 'Nome da Drogaria / Farmácia *' : 'Nome do Hospital / Setor *',
     workplacePlaceholder: isDrogaria

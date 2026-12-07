@@ -12,9 +12,15 @@ import {
   Activity,
   Building2,
   FileBadge,
-  Package
+  Package,
+  Clock,
+  FileText
 } from 'lucide-react';
-import { Medication } from '../data/medications';
+import {
+  Medication,
+  getMedicationPosology,
+  getMedicationFullBula
+} from '../data/medications';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
 import { getRealisticTarjaBadge, recordRecentConsultedMedication } from './CapsuleLogo';
 
@@ -344,16 +350,16 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 onClick={() => handleSelectMedication(med)}
                 className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-50 transition"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="text-slate-900 font-semibold text-sm sm:text-base truncate">
+                <div className="min-w-0 flex-1 pr-2">
+                  <p className="text-slate-900 font-semibold text-sm sm:text-base break-words leading-snug">
                     {med.name}
                   </p>
-                  <p className="text-slate-500 text-sm truncate mt-0.5">
+                  <p className="text-slate-500 text-xs sm:text-sm break-words leading-snug mt-0.5">
                     {med.activePrinciple || med.therapeuticClass}
                   </p>
                 </div>
 
-                <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs ${tarjaBadge.className}`}>
+                <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${tarjaBadge.className}`}>
                   {tarjaBadge.label}
                 </span>
               </button>
@@ -473,23 +479,35 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
 
               {/* Indication */}
               <div className="rounded-xl bg-white p-4 border border-slate-200/80">
-                <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider">
+                <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-1.5 text-xs uppercase tracking-wider">
                   <Stethoscope className="w-4 h-4 text-slate-500" /> Indicações Clínicas
                 </h3>
-                <p className="text-slate-700 text-xs sm:text-sm">{selectedMed.indication}</p>
+                <p className="text-slate-700 text-xs sm:text-sm leading-relaxed break-words">{selectedMed.indication}</p>
               </div>
 
-              {/* Mechanism & Retention */}
+              {/* Posologia e Modo de Usar */}
+              <div className="rounded-xl bg-white p-4 border border-slate-200/80">
+                <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2 text-xs uppercase tracking-wider">
+                  <Clock className="w-4 h-4 text-blue-600" /> Posologia e Administração
+                </h3>
+                <ul className="list-disc pl-5 space-y-1.5 text-slate-700 text-xs sm:text-sm leading-relaxed break-words">
+                  {getMedicationPosology(selectedMed).map((pos, idx) => (
+                    <li key={idx}>{pos}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Mechanism & Retention (full width / non-truncated) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-xl bg-white p-4 border border-slate-200/80">
-                  <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider">
+                  <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-1.5 text-xs uppercase tracking-wider">
                     <BookOpen className="w-4 h-4 text-slate-500" /> Mecanismo de Ação
                   </h3>
-                  <p className="text-slate-700 text-xs">{selectedMed.mechanism}</p>
+                  <p className="text-slate-700 text-xs leading-relaxed break-words">{selectedMed.mechanism}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80">
-                  <h4 className="font-semibold text-slate-900 mb-1 text-xs uppercase tracking-wider">Dispensação / Retenção</h4>
-                  <p className="text-slate-700 text-xs">{selectedMed.retentionRule}</p>
+                  <h4 className="font-semibold text-slate-900 mb-1.5 text-xs uppercase tracking-wider">Dispensação / Retenção</h4>
+                  <p className="text-slate-700 text-xs leading-relaxed break-words">{selectedMed.retentionRule}</p>
                 </div>
               </div>
 
@@ -498,7 +516,7 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2 text-xs uppercase tracking-wider">
                   <AlertCircle className="w-4 h-4 text-slate-500" /> Contraindicações
                 </h3>
-                <ul className="list-disc pl-5 space-y-1 text-slate-700 text-xs">
+                <ul className="list-disc pl-5 space-y-1 text-slate-700 text-xs leading-relaxed break-words">
                   {selectedMed.contraindications.map((c, idx) => (
                     <li key={idx}>{c}</li>
                   ))}
@@ -510,7 +528,7 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2 text-xs uppercase tracking-wider">
                   <Info className="w-4 h-4 text-slate-500" /> Reações Adversas
                 </h3>
-                <ul className="list-disc pl-5 space-y-1 text-slate-700 text-xs">
+                <ul className="list-disc pl-5 space-y-1 text-slate-700 text-xs leading-relaxed break-words">
                   {selectedMed.sideEffects.map((se, idx) => (
                     <li key={idx}>{se}</li>
                   ))}
@@ -518,11 +536,26 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
               </div>
 
               {/* Pregnancy Category */}
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
                 <span className="text-xs font-semibold text-slate-700">Risco na Gravidez</span>
                 <span className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 border border-slate-200/80">
                   Categoria {selectedMed.pregnancyCategory}
                 </span>
+              </div>
+
+              {/* Texto Completo da Bula (Monografia ANVISA) */}
+              <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 space-y-3">
+                <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs uppercase tracking-wider border-b border-slate-200 pb-2">
+                  <FileText className="w-4 h-4 text-blue-600" /> Texto Completo da Bula (Padrão ANVISA)
+                </h3>
+                <div className="space-y-2.5">
+                  {getMedicationFullBula(selectedMed).map((sec, idx) => (
+                    <div key={idx} className="space-y-0.5">
+                      <h4 className="text-xs font-semibold text-slate-900">{sec.title}</h4>
+                      <p className="text-xs text-slate-700 leading-relaxed break-words">{sec.content}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
