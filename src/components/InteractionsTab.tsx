@@ -408,12 +408,17 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
   const [routeInput, setRouteInput] = useState('Oral (VO)');
   const [activeFieldDropdown, setActiveFieldDropdown] = useState<'dose' | 'route' | 'posology' | 'frequency' | 'schedule' | null>(null);
 
-  // Photo OCR & Camera state
+  // Photo / PDF OCR & Camera state
   const [prescriptionPhotoUrl, setPrescriptionPhotoUrl] = useState<string | null>(null);
+  const [prescriptionMediaType, setPrescriptionMediaType] = useState<'image' | 'pdf' | null>(null);
+  const [prescriptionFileName, setPrescriptionFileName] = useState<string | null>(null);
   const [loadingPhotoOCR, setLoadingPhotoOCR] = useState(false);
   const [showCameraModal, setShowCameraModal] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const [loadingAI, setLoadingAI] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<any | null>(null);
@@ -585,6 +590,8 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     setPrescriptionItems([]);
     setAnalysisResult(null);
     setPrescriptionPhotoUrl(null);
+    setPrescriptionMediaType(null);
+    setPrescriptionFileName(null);
     setErrorMsg(null);
     setSuccessBanner(null);
   };
@@ -748,14 +755,28 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     });
   };
 
-  // Normalize & compress high-resolution camera image so upload and OCR work reliably on all devices
-  const normalizeImageDataUrl = (rawDataUrl: string): Promise<{ dataUrl: string; mimeType: string }> => {
+  // Prepare image or PDF file for high-accuracy OCR without corrupting PDF/HEIC MIME types
+  const preparePrescriptionMedia = (
+    rawDataUrl: string,
+    explicitMimeType?: string
+  ): Promise<{ dataUrl: string; mimeType: string; isPdf: boolean }> => {
+    const prefixMatch = rawDataUrl.match(/^data:([^;,]+)(?:;[^,]*)*;base64,/);
+    const detectedMime = (explicitMimeType || prefixMatch?.[1] || 'image/jpeg').toLowerCase().trim();
+
+    if (detectedMime === 'application/pdf') {
+      return Promise.resolve({
+        dataUrl: rawDataUrl,
+        mimeType: 'application/pdf',
+        isPdf: true
+      });
+    }
+
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1800;
-        let width = img.width || 1280;
-        let height = img.height || 960;
+        const maxDim = 2200;
+        let width = img.naturalWidth || img.width || 1600;
+        let height = img.naturalHeight || img.height || 1200;
         if (width > maxDim || height > maxDim) {
           if (width > height) {
             height = Math.round((height * maxDim) / width);
@@ -773,39 +794,53 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.88);
-          resolve({ dataUrl: compressed, mimeType: 'image/jpeg' });
+          const compressed = canvas.toDataURL('image/jpeg', 0.92);
+          resolve({ dataUrl: compressed, mimeType: 'image/jpeg', isPdf: false });
         } else {
-          resolve({ dataUrl: rawDataUrl, mimeType: 'image/jpeg' });
+          resolve({ dataUrl: rawDataUrl, mimeType: detectedMime, isPdf: false });
         }
       };
       img.onerror = () => {
-        resolve({ dataUrl: rawDataUrl, mimeType: 'image/jpeg' });
+        // Keep original MIME type (e.g. image/heic, image/heif, image/webp) so Gemini decodes it natively on server
+        resolve({ dataUrl: rawDataUrl, mimeType: detectedMime, isPdf: false });
       };
       img.src = rawDataUrl;
     });
   };
 
-  // Process uploaded or captured prescription photo
-  const processPrescriptionImage = async (rawDataUrl: string) => {
-    setPrescriptionPhotoUrl(rawDataUrl);
+  // Process uploaded file (image or PDF) or captured prescription photo
+  const processPrescriptionImage = async (
+    rawDataUrl: string,
+    explicitMimeType?: string,
+    fileName?: string
+  ) => {
+    const isIncomingPdf =
+      (explicitMimeType || '').toLowerCase() === 'application/pdf' ||
+      rawDataUrl.startsWith('data:application/pdf');
+
+    setPrescriptionPhotoUrl(isIncomingPdf ? null : rawDataUrl);
+    setPrescriptionMediaType(isIncomingPdf ? 'pdf' : 'image');
+    setPrescriptionFileName(fileName || (isIncomingPdf ? 'Prescricao.pdf' : 'Foto da prescrição'));
     setLoadingPhotoOCR(true);
     setErrorMsg(null);
     setSuccessBanner(null);
 
-    // Immediately clear any previous patient data and previous medications so old data never remains on screen
+    // Clear ALL previous patient data (including previous allergies) so data from another patient never leaks
     setPatientName('');
     setPatientBed('');
     setPatientWard('');
     setPatientAge('');
     setPatientClCr('');
     setPrescriberName('');
+    setAllergies([]);
     setPrescriptionItems([]);
     setAnalysisResult(null);
 
     try {
-      const { dataUrl, mimeType } = await normalizeImageDataUrl(rawDataUrl);
-      setPrescriptionPhotoUrl(dataUrl);
+      const { dataUrl, mimeType, isPdf } = await preparePrescriptionMedia(rawDataUrl, explicitMimeType);
+      if (!isPdf) {
+        setPrescriptionPhotoUrl(dataUrl);
+      }
 
       const response = await fetch('/api/analyze-prescription-photo', {
         method: 'POST',
@@ -813,13 +848,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
         body: JSON.stringify({
           imageBase64: dataUrl,
           mimeType,
-          patientAllergies: allergies
+          patientAllergies: []
         })
       });
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || 'Não foi possível analisar a foto da prescrição.');
+        throw new Error(data.error || 'Não foi possível analisar o arquivo da prescrição.');
       }
 
       const extractedName = (data.patientName || '').trim();
@@ -828,6 +863,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       const extractedAge = (data.patientAge || '').trim();
       const extractedClCr = (data.patientClCr || '').trim();
       const extractedPrescriber = (data.prescriber || '').trim();
+      const extractedAllergies: string[] = Array.isArray(data.allergies)
+        ? data.allergies.filter((a: any) => typeof a === 'string' && a.trim().length > 0).map((a: string) => a.trim())
+        : [];
       const extractedDrugs: PrescriptionItem[] = Array.isArray(data.extractedItems)
         ? data.extractedItems.map((it: PrescriptionItem) => ({
             ...it,
@@ -841,12 +879,13 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       setPatientAge(extractedAge);
       if (extractedClCr) setPatientClCr(extractedClCr);
       setPrescriberName(extractedPrescriber);
+      setAllergies(extractedAllergies);
       setPrescriptionItems(extractedDrugs);
 
       if (data.analysis) {
         setAnalysisResult(data.analysis);
       } else if (extractedDrugs.length > 0) {
-        await executeAnalysisForList(extractedDrugs, allergies, {
+        await executeAnalysisForList(extractedDrugs, extractedAllergies, {
           patientName: extractedName,
           patientBed: extractedBed,
           patientWard: extractedWard,
@@ -855,23 +894,30 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
         });
       }
 
-      if (extractedDrugs.length === 0 && !extractedName && !extractedBed && !extractedWard) {
+      if (
+        extractedDrugs.length === 0 &&
+        !extractedName &&
+        !extractedBed &&
+        !extractedWard &&
+        extractedAllergies.length === 0
+      ) {
         setErrorMsg(
-          'Não foi possível identificar texto legível na imagem enviada. Tente enviar uma foto mais nítida e próxima da prescrição, ou preencha os campos abaixo.'
+          'Não foi possível identificar texto legível no arquivo enviado. Tente aproximar mais a câmera com boa iluminação ou envie o PDF original da prescrição.'
         );
       } else {
         const summaryParts: string[] = [];
         if (extractedName) summaryParts.push(`Paciente: ${extractedName}`);
         if (extractedBed) summaryParts.push(`Leito: ${extractedBed}`);
         if (extractedWard) summaryParts.push(`Setor: ${extractedWard}`);
-        summaryParts.push(`${extractedDrugs.length} medicamento(s) identificado(s)`);
+        if (extractedAllergies.length > 0) summaryParts.push(`Alergias: ${extractedAllergies.join(', ')}`);
+        summaryParts.push(`${extractedDrugs.length} medicamento(s)`);
 
         setSuccessBanner(`Prescrição lida com sucesso! ${summaryParts.join(' • ')}.`);
-        setTimeout(() => setSuccessBanner(null), 7000);
+        setTimeout(() => setSuccessBanner(null), 8000);
       }
     } catch (err: any) {
       console.error(err);
-      setErrorMsg(err.message || 'Erro ao analisar foto da prescrição.');
+      setErrorMsg(err.message || 'Erro ao analisar o arquivo ou foto da prescrição.');
     } finally {
       setLoadingPhotoOCR(false);
     }
@@ -880,33 +926,29 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
   const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const lowerName = (file.name || '').toLowerCase();
+    let resolvedMime = file.type;
+    if (!resolvedMime) {
+      if (lowerName.endsWith('.pdf')) resolvedMime = 'application/pdf';
+      else if (lowerName.endsWith('.png')) resolvedMime = 'image/png';
+      else if (lowerName.endsWith('.webp')) resolvedMime = 'image/webp';
+      else if (lowerName.endsWith('.heic')) resolvedMime = 'image/heic';
+      else if (lowerName.endsWith('.heif')) resolvedMime = 'image/heif';
+      else resolvedMime = 'image/jpeg';
+    }
+
     const reader = new FileReader();
     reader.onloadend = () => {
       if (typeof reader.result === 'string') {
-        processPrescriptionImage(reader.result);
+        processPrescriptionImage(reader.result, resolvedMime, file.name);
       }
+    };
+    reader.onerror = () => {
+      setErrorMsg('Não foi possível ler o arquivo selecionado. Tente novamente.');
     };
     reader.readAsDataURL(file);
     e.target.value = '';
-  };
-
-  const startLiveCamera = async () => {
-    setErrorMsg(null);
-    setShowCameraModal(true);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch (err: any) {
-      console.warn('Câmera direta indisponível:', err);
-      setShowCameraModal(false);
-      setErrorMsg('Permissão de câmera não concedida no navegador. Use o botão "Tirar Foto / Enviar Imagem" ao lado.');
-    }
   };
 
   const stopLiveCamera = () => {
@@ -914,8 +956,98 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
     }
+    setCameraStream(null);
+    setCameraReady(false);
     setShowCameraModal(false);
   };
+
+  const startLiveCamera = async () => {
+    setErrorMsg(null);
+    setCameraReady(false);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      // Fallback directly to native camera input on browsers without WebRTC getUserMedia
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click();
+      } else {
+        setErrorMsg('Use o botão "Câmera" ou "Arquivo / PDF" para enviar a prescrição.');
+      }
+      return;
+    }
+
+    setShowCameraModal(true);
+
+    const constraintAttempts: MediaStreamConstraints[] = [
+      {
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      },
+      { video: { facingMode: 'environment' }, audio: false },
+      { video: true, audio: false }
+    ];
+
+    let acquiredStream: MediaStream | null = null;
+    for (const constraints of constraintAttempts) {
+      try {
+        acquiredStream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch {
+        // try next fallback constraint
+      }
+    }
+
+    if (acquiredStream) {
+      streamRef.current = acquiredStream;
+      setCameraStream(acquiredStream);
+    } else {
+      setShowCameraModal(false);
+      // Gracefully fall back to native device camera file picker when iframe/browser blocks WebRTC
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click();
+      } else {
+        setErrorMsg('Câmera ao vivo indisponível neste navegador. Use o botão "Câmera" ou "Arquivo / PDF".');
+      }
+    }
+  };
+
+  // Reliably bind MediaStream to <video> after the modal mounts and start playback (crucial for iOS Safari)
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!showCameraModal || !cameraStream || !videoEl) return;
+
+    videoEl.srcObject = cameraStream;
+    videoEl.muted = true;
+    videoEl.playsInline = true;
+
+    const handleReady = () => {
+      if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+        setCameraReady(true);
+      }
+    };
+
+    videoEl.addEventListener('loadedmetadata', handleReady);
+    videoEl.addEventListener('canplay', handleReady);
+    videoEl.play().then(handleReady).catch(() => {});
+
+    return () => {
+      videoEl.removeEventListener('loadedmetadata', handleReady);
+      videoEl.removeEventListener('canplay', handleReady);
+    };
+  }, [showCameraModal, cameraStream]);
+
+  // Stop camera tracks if user leaves the tab while camera is open
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
 
   useSwipeBackInterceptor(showCameraModal, stopLiveCamera);
 
@@ -931,16 +1063,20 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
   }, []);
 
   const captureFromLiveCamera = () => {
-    if (!videoRef.current) return;
+    const videoEl = videoRef.current;
+    if (!videoEl || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+      setErrorMsg('Aguarde a imagem da câmera carregar antes de capturar.');
+      return;
+    }
     const canvas = document.createElement('canvas');
-    canvas.width = videoRef.current.videoWidth || 1280;
-    canvas.height = videoRef.current.videoHeight || 720;
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
       stopLiveCamera();
-      processPrescriptionImage(dataUrl);
+      processPrescriptionImage(dataUrl, 'image/jpeg', 'Prescrição escaneada');
     }
   };
 
@@ -1131,7 +1267,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                 Escanear Prescrição (OCR)
               </h2>
               <p className="text-xs text-slate-500">
-                Extraia paciente, leito, setor e medicamentos a partir da foto da receita
+                Extraia paciente, alergias, leito, setor e medicamentos por foto, câmera ou PDF
               </p>
             </div>
           </div>
@@ -1141,6 +1277,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               <Camera className="w-4 h-4 text-slate-600" />
               <span>Câmera</span>
               <input
+                ref={cameraInputRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
@@ -1151,10 +1288,10 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
             <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
               <Upload className="w-4 h-4 text-slate-600" />
-              <span>Galeria</span>
+              <span>Arquivo / PDF</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,application/pdf,.pdf"
                 onChange={handlePhotoFileChange}
                 className="hidden"
               />
@@ -1171,9 +1308,9 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
           </div>
         </div>
 
-        {(prescriptionPhotoUrl || loadingPhotoOCR) && (
+        {(prescriptionPhotoUrl || prescriptionMediaType || loadingPhotoOCR) && (
           <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-3">
-            {prescriptionPhotoUrl && (
+            {prescriptionPhotoUrl ? (
               <div className="relative h-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shrink-0">
                 <img
                   src={prescriptionPhotoUrl}
@@ -1186,12 +1323,25 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                   </div>
                 )}
               </div>
-            )}
-            <div className="flex-1 text-xs space-y-1">
+            ) : prescriptionMediaType === 'pdf' ? (
+              <div className="relative h-20 w-28 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 shrink-0 flex flex-col items-center justify-center gap-1 px-2 text-center">
+                <FileText className="w-6 h-6 text-rose-600" />
+                <span className="text-[10px] font-semibold text-slate-600 truncate max-w-full">
+                  {prescriptionFileName || 'PDF'}
+                </span>
+                {loadingPhotoOCR && (
+                  <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+                    <RefreshCw className="w-5 h-5 text-white animate-spin" />
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <div className="flex-1 text-xs space-y-1 w-full">
               {loadingPhotoOCR ? (
                 <p className="font-medium text-slate-700 flex items-center gap-2">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  Processando imagem da prescrição...
+                  Lendo paciente, alergias e medicamentos da prescrição...
                 </p>
               ) : (
                 <>
@@ -1204,10 +1354,25 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                     {patientWard ? ` • Setor: ${patientWard}` : ''} •{' '}
                     <strong className="text-slate-700">{prescriptionItems.length} item(ns)</strong>
                   </p>
+                  {allergies.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] font-semibold text-rose-700 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600" /> Alergias identificadas:
+                      </span>
+                      {allergies.map((alg) => (
+                        <span
+                          key={alg}
+                          className="rounded bg-rose-50 border border-rose-200 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700"
+                        >
+                          {alg}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>
-            {prescriptionPhotoUrl && !loadingPhotoOCR && (
+            {(prescriptionPhotoUrl || prescriptionMediaType) && !loadingPhotoOCR && (
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
@@ -1219,7 +1384,11 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPrescriptionPhotoUrl(null)}
+                  onClick={() => {
+                    setPrescriptionPhotoUrl(null);
+                    setPrescriptionMediaType(null);
+                    setPrescriptionFileName(null);
+                  }}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50"
                 >
                   Remover
@@ -1232,7 +1401,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
 
       {/* Live WebRTC Camera Modal */}
       {showCameraModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-xl bg-white p-5 text-slate-900 border border-slate-200/80 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold flex items-center gap-2">
@@ -1245,15 +1414,29 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900 border border-slate-200">
+            <div className="relative aspect-[3/4] sm:aspect-video w-full overflow-hidden rounded-xl bg-slate-900 border border-slate-200">
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
+                muted
                 className="h-full w-full object-cover"
               />
+              {!cameraReady && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/80 text-white text-xs">
+                  <RefreshCw className="w-5 h-5 animate-spin text-sky-400" />
+                  <span>Iniciando câmera de alta resolução...</span>
+                </div>
+              )}
+              {cameraReady && (
+                <div className="pointer-events-none absolute inset-4 rounded-lg border-2 border-dashed border-white/60 flex items-end justify-center pb-2">
+                  <span className="rounded-md bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-white">
+                    Enquadre cabeçalho, alergias e medicamentos
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 onClick={stopLiveCamera}
@@ -1263,8 +1446,19 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  stopLiveCamera();
+                  cameraInputRef.current?.click();
+                }}
+                className="flex-1 rounded-lg border border-slate-300 bg-slate-50 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Câmera Nativa
+              </button>
+              <button
+                type="button"
                 onClick={captureFromLiveCamera}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+                disabled={!cameraReady}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 <Camera className="w-4 h-4" /> Capturar
               </button>

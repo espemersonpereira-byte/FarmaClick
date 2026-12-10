@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import Tesseract from 'tesseract.js';
 
 dotenv.config();
@@ -113,7 +113,55 @@ function inferRouteFromLine(line: string): string {
   return 'Oral';
 }
 
-// Real OCR text parser that extracts patient name, bed, ward, age, prescriber and prescribed items from raw OCR lines
+function sanitizeExtractedAllergies(rawList: unknown): string[] {
+  const NEGATIVE_ALLERGY_REGEX =
+    /^(?:nega|negad[oa]s?|nenhum[a]?|sem\s+alergia[s]?|n[aã]o\s+(?:refere|possui|informad[oa]|relatad[oa]|conhecid[oa]|sab[ei]|apresenta|tem)|desconhec[ei]|nkda|nka|nil|ausente[s]?|nada\s+consta|sem\s+relato|sem\s+hist[oó]rico|-+|n\/a|ndn)$/i;
+
+  const candidates: string[] = [];
+  if (Array.isArray(rawList)) {
+    for (const item of rawList) {
+      if (typeof item === 'string' && item.trim()) {
+        candidates.push(item.trim());
+      }
+    }
+  } else if (typeof rawList === 'string' && rawList.trim()) {
+    candidates.push(rawList.trim());
+  }
+
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of candidates) {
+    // Strip common leading labels if the model echoed them
+    const stripped = raw
+      .replace(/^(?:alergia[s]?\s*(?:a|medicamentosa[s]?)?|al[eé]rgic[oa]\s*a|hipersensibilidade\s*a?)\s*[:.\-]?\s*/i, '')
+      .trim();
+    if (!stripped) continue;
+
+    // Split multiple allergens separated by comma, semicolon, slash, pipe, or " e "
+    const parts = stripped
+      .split(/[,;|\n]+|\s+e\s+/i)
+      .map((p) => p.replace(/^[-•*.\s]+|[-•*.\s]+$/g, '').trim())
+      .filter(Boolean);
+
+    for (const part of parts) {
+      const norm = normalizeText(part);
+      if (!norm || norm.length < 2) continue;
+      if (NEGATIVE_ALLERGY_REGEX.test(part) || NEGATIVE_ALLERGY_REGEX.test(norm)) continue;
+      if (/^(?:nega\s+alergia|sem\s+alergia|nao\s+refere\s+alergia|nao\s+possui\s+alergia|desconhece\s+alergia)/i.test(norm)) {
+        continue;
+      }
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        result.push(part);
+      }
+    }
+  }
+
+  return result;
+}
+
+// Real OCR text parser that extracts patient name, bed, ward, age, allergies, prescriber and prescribed items from raw OCR lines
 function parsePrescriptionFromOcrText(rawText: string) {
   const lines = normalizeClinicalTerm(rawText || '')
     .split(/\r?\n/)
@@ -125,17 +173,42 @@ function parsePrescriptionFromOcrText(rawText: string) {
   let patientWard = '';
   let patientAge = '';
   let prescriber = '';
+  const extractedAllergies: string[] = [];
 
-  for (const line of lines) {
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+
+    // Extract Allergies
+    const allergyMatch = line.match(
+      /(?:alergia[s]?(?:\s+medicamentosa[s]?)?|al[eé]rgic[oa](?:\s+a)?|hipersensibilidade(?:\s+a)?|rea[cç][aã]o\s+al[eé]rgica(?:\s+a)?)\s*[:.\-]?\s*([A-Za-zÀ-ÿ0-9,\s/;+()-]{2,120})/i
+    );
+    if (allergyMatch && allergyMatch[1]) {
+      const cleaned = allergyMatch[1]
+        .split(/\b(?:paciente|nome|leito|quarto|setor|unidade|prontu[aá]rio|idade|peso|altura|data|prescri[cç][aã]o|m[eé]dico|crm|dieta)\b/i)[0]
+        .trim();
+      if (cleaned) {
+        extractedAllergies.push(cleaned);
+      }
+    } else if (/^(?:alergia[s]?|al[eé]rgic[oa])\s*[:.\-]?$/i.test(line) && lines[idx + 1]) {
+      extractedAllergies.push(lines[idx + 1]);
+    }
+
     // Extract Patient Name
     if (!patientName) {
-      const nameMatch = line.match(/(?:paciente|nome(?:\s+do\s+paciente)?|pac\.?|cliente)\s*[:.\-]\s*([A-Za-zÀ-ÿ\s]{3,60})/i);
+      const nameMatch = line.match(
+        /(?:paciente|nome(?:\s+do\s+paciente)?|pac\.?|cliente|benefici[aá]rio|usu[aá]rio|sr\.?\/?sra\.?|para)\s*[:.\-]\s*([A-Za-zÀ-ÿ\s']{3,70})/i
+      );
       if (nameMatch && nameMatch[1]) {
         const cleanedName = nameMatch[1]
-          .split(/\b(?:idade|dn|nasc|leito|quarto|setor|unidade|prontu[aá]rio|registro|atendimento|sexo|peso|data|cpf|sus|mae|mãe)\b/i)[0]
+          .split(/\b(?:idade|dn|nasc|nascimento|leito|quarto|setor|unidade|prontu[aá]rio|registro|atendimento|sexo|peso|data|cpf|cns|sus|mae|mãe|alergia)\b/i)[0]
           .trim();
         if (cleanedName.length >= 3) {
           patientName = cleanedName;
+        }
+      } else if (/^(?:paciente|nome(?:\s+do\s+paciente)?)\s*[:.\-]?$/i.test(line) && lines[idx + 1]) {
+        const nextLine = lines[idx + 1].trim();
+        if (/^[A-Za-zÀ-ÿ\s']{4,65}$/.test(nextLine)) {
+          patientName = nextLine;
         }
       }
     }
@@ -153,7 +226,7 @@ function parsePrescriptionFromOcrText(rawText: string) {
       const wardLabelMatch = line.match(/\b(?:setor|unidade|ala|cl[ií]nica|posto|local|interna[cç][aã]o|origem)\s*[:.\-]\s*([A-Za-zÀ-ÿ0-9\s\-/]{2,40})/i);
       if (wardLabelMatch && wardLabelMatch[1]) {
         const cleanedWard = wardLabelMatch[1]
-          .split(/\b(?:leito|quarto|box|prontu[aá]rio|atendimento|data|m[eé]dico|idade)\b/i)[0]
+          .split(/\b(?:leito|quarto|box|prontu[aá]rio|atendimento|data|m[eé]dico|idade|alergia)\b/i)[0]
           .trim();
         if (cleanedWard.length >= 2) {
           patientWard = cleanedWard;
@@ -192,8 +265,8 @@ function parsePrescriptionFromOcrText(rawText: string) {
   const seenDrugs = new Set<string>();
 
   for (const line of lines) {
-    // Skip header lines that clearly only contain patient metadata
-    if (/^(?:paciente|nome do paciente|hospital|santa casa|prefeitura|secretaria|data de emiss[aã]o|prontu[aá]rio|assinatura|carimbo)\s*[:]/i.test(line)) {
+    // Skip header lines that clearly only contain patient metadata or allergy alerts
+    if (/^(?:paciente|nome do paciente|hospital|santa casa|prefeitura|secretaria|data de emiss[aã]o|prontu[aá]rio|assinatura|carimbo|alergia[s]?|al[eé]rgic[oa])\s*[:]/i.test(line)) {
       continue;
     }
 
@@ -211,7 +284,7 @@ function parsePrescriptionFromOcrText(rawText: string) {
       }
     }
 
-    // 2. If not matched, check against the 7,090 official ANVISA catalog entries
+    // 2. If not matched, check against the official ANVISA catalog entries
     if (!matchedDrugName && anvisaCatalogCache.length > 0) {
       for (const entry of anvisaCatalogCache) {
         const nNorm = normalizeText(entry.n);
@@ -232,7 +305,7 @@ function parsePrescriptionFromOcrText(rawText: string) {
       const numberedDrugMatch = line.match(/^(?:\d+[\s.)\-]+|[-•*]\s*)([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s+/]{2,35}?)\s+(\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|ml|ui|%|gotas|cp|comp|amp|fr)\b.*)/i);
       if (numberedDrugMatch && numberedDrugMatch[1]) {
         const candidate = numberedDrugMatch[1].trim();
-        if (!/^(?:paciente|leito|setor|idade|peso|altura|data|dieta|cabeceira|sinais|glicemia|curativo|oxigenio|monitorizar)/i.test(candidate)) {
+        if (!/^(?:paciente|leito|setor|idade|peso|altura|data|dieta|cabeceira|sinais|glicemia|curativo|oxigenio|monitorizar|alergia)/i.test(candidate)) {
           matchedDrugName = candidate;
         }
       }
@@ -268,6 +341,7 @@ function parsePrescriptionFromOcrText(rawText: string) {
     patientWard,
     patientAge,
     prescriber,
+    allergies: sanitizeExtractedAllergies(extractedAllergies),
     extractedItems
   };
 }
@@ -281,32 +355,74 @@ function buildLocalClinicalAnalysis(
   const items = Array.isArray(prescriptionItems) ? prescriptionItems : [];
   const allergies = Array.isArray(patientAllergies) ? patientAllergies : [];
 
-  // 1. Cross-check allergies with every drug in the prescription
+  // 1. Cross-check allergies with every drug in the prescription (accent-insensitive + class/brand cross-reactivity)
   const allergyRisks: Array<{ drug: string; allergyMatch: string; recommendation: string }> = [];
   for (const item of items) {
-    const dName = (item.drugName || '').toLowerCase();
+    const dNorm = normalizeText(item.drugName || '');
     for (const alg of allergies) {
-      const aLower = (alg || '').toLowerCase().trim();
-      if (!aLower) continue;
+      const aNorm = normalizeText(alg || '');
+      if (!aNorm || aNorm.length < 2) continue;
 
-      const isDirectMatch = dName.includes(aLower) || aLower.includes(dName);
+      const aSingular = aNorm.replace(/s$/, '');
+      const isDirectMatch =
+        dNorm.includes(aNorm) ||
+        aNorm.includes(dNorm) ||
+        (aSingular.length >= 4 && dNorm.includes(aSingular));
+
+      const isDipironaCross =
+        /dipirona|novalgina|metamizol|dorflex|neosaldina|buscopan composto|lisador/i.test(aNorm) &&
+        /dipirona|novalgina|metamizol|dorflex|neosaldina|lisador|buscopan composto/i.test(dNorm);
+
       const isPenicillinCross =
-        /penicilina|betalact|amoxicilina|ampicilina/i.test(aLower) &&
-        /amoxicilina|ampicilina|penicilina|benzilpenicilina|oxacilina|piperacilina|clavulin|cefalexina|ceftriaxona|cefuroxima|cefepima/i.test(dName);
-      const isSulfaCross =
-        /sulfa/i.test(aLower) &&
-        /sulfametoxazol|sulfadiazina|sulfassalazina|bactrim|furosemida|hidroclorotiazida|celecoxibe/i.test(dName);
-      const isNSAIDCross =
-        /aine|anti-inflam|ibuprofeno|diclofenaco|aspirina|aas|dipirona/i.test(aLower) &&
-        dName.includes(aLower.replace(/s$/, ''));
+        /penicilin|betalact|amoxicilin|ampicilin|clavulin|benzetacil/i.test(aNorm) &&
+        /amoxicilin|ampicilin|penicilin|benzilpenicilin|oxacilin|piperacilin|tazocin|clavulin|cefalexin|ceftriaxon|cefuroxim|cefepim|cefazol|meropenem/i.test(dNorm);
 
-      if (isDirectMatch || isPenicillinCross || isSulfaCross || isNSAIDCross) {
+      const isCephalosporinCross =
+        /cefalosporin|cefalexin|ceftriaxon|cefazol|cefepim|cefuroxim/i.test(aNorm) &&
+        /cefalexin|ceftriaxon|cefazol|cefepim|cefuroxim|ceftazidim|amoxicilin|ampicilin|penicilin/i.test(dNorm);
+
+      const isSulfaCross =
+        /sulfa|bactrim/i.test(aNorm) &&
+        /sulfametoxazol|sulfadiazin|sulfassalazin|bactrim|furosemid|hidroclorotiazid|celecoxib|glibenclamid/i.test(dNorm);
+
+      const isNSAIDCross =
+        /aine|anti-?inflam|ibuprofen|diclofenac|cetoprofen|nimesulid|meloxicam|piroxicam|cetorolac|naproxen|aspirin|aas|acetilsalicilic|voltaren|cataflam|profenid|toragesic/i.test(aNorm) &&
+        /ibuprofen|diclofenac|cetoprofen|nimesulid|meloxicam|piroxicam|cetorolac|naproxen|celecoxib|etoricoxib|aspirin|aas|acetilsalicilic|voltaren|cataflam|profenid|toragesic|advil|alivium/i.test(dNorm);
+
+      const isOpioidCross =
+        /opioid|morfin|tramadol|codein|fentanil|oxicodon|metadon|dimorf|tramal|tylex/i.test(aNorm) &&
+        /morfin|tramadol|codein|fentanil|oxicodon|metadon|petidin|dimorf|tramal|tylex/i.test(dNorm);
+
+      const isMetoclopramideCross =
+        /plasil|metoclopramid/i.test(aNorm) && /plasil|metoclopramid/i.test(dNorm);
+
+      const isScopolamineCross =
+        /buscopan|escopolamin/i.test(aNorm) && /buscopan|escopolamin/i.test(dNorm);
+
+      const isParacetamolCross =
+        /paracetamol|tylenol|acetaminofen/i.test(aNorm) &&
+        /paracetamol|tylenol|acetaminofen|tylex/i.test(dNorm);
+
+      if (
+        isDirectMatch ||
+        isDipironaCross ||
+        isPenicillinCross ||
+        isCephalosporinCross ||
+        isSulfaCross ||
+        isNSAIDCross ||
+        isOpioidCross ||
+        isMetoclopramideCross ||
+        isScopolamineCross ||
+        isParacetamolCross
+      ) {
         allergyRisks.push({
           drug: item.drugName,
           allergyMatch: `Conflito direto ou reatividade cruzada com alergia registrada a "${alg}".`,
           recommendation: isPenicillinCross
             ? `SUSPENDER / SUBSTITUIR IMEDIATAMENTE ${item.drugName}: Risco de reação anafilática mediada por IgE. Sugerir substituição por Macrolídeo (Azitromicina/Claritromicina) ou Fluoroquinolona conforme foco infeccioso.`
-            : `SUSPENDER / SUBSTITUIR IMEDIATAMENTE ${item.drugName}: Contraindicado devido ao histórico de hipersensibilidade a "${alg}".`
+            : isDipironaCross
+              ? `SUSPENDER / SUBSTITUIR IMEDIATAMENTE ${item.drugName}: Contraindicado por alergia a Dipirona/pirazolônicos. Considerar Paracetamol conforme avaliação hepática.`
+              : `SUSPENDER / SUBSTITUIR IMEDIATAMENTE ${item.drugName}: Contraindicado devido ao histórico de hipersensibilidade a "${alg}".`
         });
       }
     }
@@ -568,8 +684,8 @@ function buildLocalClinicalAnalysis(
 
 async function startServer() {
   const app = express();
-  // Increase JSON limit to 20MB to support high-res prescription photo uploads
-  app.use(express.json({ limit: '20mb' }));
+  // Increase JSON limit to 35MB to support high-res prescription photos and multi-page PDF files
+  app.use(express.json({ limit: '35mb' }));
 
   // Initialize Gemini Client (Server-side only)
   const ai = new GoogleGenAI({
@@ -581,9 +697,13 @@ async function startServer() {
     },
   });
 
-  // Helper that cascades across available free-tier models if one model hits its daily 429 limit
-  async function generateWithModelFallback(contents: any, systemInstruction: string) {
-    const modelsToTry = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
+  // Helper that cascades across valid active models (primary: gemini-4-hydrogen, fallback: gemini-3.5-flash-lite)
+  async function generateWithModelFallback(
+    contents: any,
+    systemInstruction: string,
+    options?: { responseSchema?: any; thinkingLevel?: ThinkingLevel }
+  ) {
+    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
     let lastError: any = null;
 
     for (const modelName of modelsToTry) {
@@ -592,8 +712,13 @@ async function startServer() {
           responseMimeType: 'application/json',
           systemInstruction,
         };
+        if (options?.responseSchema) {
+          config.responseSchema = options.responseSchema;
+        }
         if (modelName === 'gemini-4-hydrogen') {
-          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+          config.thinkingConfig = {
+            thinkingLevel: options?.thinkingLevel ?? ThinkingLevel.LOW,
+          };
         }
         const response = await ai.models.generateContent({
           model: modelName,
@@ -608,7 +733,7 @@ async function startServer() {
         console.warn(`Modelo ${modelName} indisponível (${err?.status || err?.message}), tentando próximo modelo...`);
       }
     }
-    throw lastError || new Error('Todos os modelos Gemini atingiram limite de cota.');
+    throw lastError || new Error('Não foi possível processar a solicitação com os modelos Gemini.');
   }
 
   // API endpoint for ANVISA active database status
@@ -713,57 +838,143 @@ Retorne estritamente um objeto JSON válido com:
     }
   });
 
-  // API endpoint for Prescription Photo OCR & Clinical Analysis
+  // Structured JSON schema for high-accuracy Brazilian medical prescription OCR (photos, scans & PDFs)
+  const PRESCRIPTION_OCR_SCHEMA = {
+    type: Type.OBJECT,
+    properties: {
+      patientName: {
+        type: Type.STRING,
+        description:
+          'Nome completo do paciente encontrado no cabeçalho, etiqueta, prontuário ou corpo da receita. Retorne "" se não constar.',
+      },
+      patientBed: {
+        type: Type.STRING,
+        description: 'Leito, quarto, box ou acomodação do paciente (ex: "302", "12-A", "Box 04"). Retorne "" se não constar.',
+      },
+      patientWard: {
+        type: Type.STRING,
+        description:
+          'Setor, unidade, ala, clínica, enfermaria, UTI ou pronto-socorro (ex: "UTI Adulto", "Clínica Médica"). Retorne "" se não constar.',
+      },
+      patientAge: {
+        type: Type.STRING,
+        description:
+          'Idade do paciente (ex: "64 anos"). Se houver apenas data de nascimento (DN/Nasc.), calcule ou informe a idade correspondente. Retorne "" se não constar.',
+      },
+      patientClCr: {
+        type: Type.STRING,
+        description: 'Função renal, ClCr, TFG ou Creatinina se informada na prescrição. Retorne "" se não constar.',
+      },
+      prescriber: {
+        type: Type.STRING,
+        description: 'Nome do médico prescritor e CRM/UF se visíveis (inclusive em carimbo ou assinatura digital). Retorne "" se não constar.',
+      },
+      allergies: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description:
+          'Lista de TODAS as alergias, hipersensibilidades ou intolerâncias medicamentosas/alimentares registradas em qualquer parte da prescrição (ex: cabeçalho, tarja vermelha, alerta, rodapé, anotações manuscritas). Cada alérgeno como um item separado (ex: ["Dipirona", "Penicilina"]). Retorne array vazio [] se a receita indicar "Nega alergias", "Sem alergias", "NKDA" ou não mencionar alergias.',
+      },
+      extractedItems: {
+        type: Type.ARRAY,
+        description: 'Todos os medicamentos e soluções prescritos no documento.',
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            drugName: {
+              type: Type.STRING,
+              description: 'Nome do medicamento / princípio ativo ou nome comercial normalizado e legível.',
+            },
+            dose: {
+              type: Type.STRING,
+              description: 'Concentração ou dose prescrita (ex: "500mg", "1g", "40mg/0,4mL", "100mL").',
+            },
+            posology: {
+              type: Type.STRING,
+              description: 'Instrução posológica completa lida na receita (incluindo diluição, tempo de infusão ou condição ACM/SN se houver).',
+            },
+            frequency: {
+              type: Type.STRING,
+              description: 'Frequência/intervalo (ex: "8/8h", "12/12h", "6/6h", "24/24h (1x/dia)", "Se necessário (ACM)", "Dose única").',
+            },
+            schedule: {
+              type: Type.STRING,
+              description: 'Horários aprazados na folha ou aprazamento padrão correspondente (ex: "06:00 - 14:00 - 22:00", "08:00 - 20:00", "Se necessário (ACM)").',
+            },
+            route: {
+              type: Type.STRING,
+              description: 'Via de administração (ex: "Oral (VO)", "Intravenosa (IV / EV)", "Intramuscular (IM)", "Subcutânea (SC)", "Inalatória / Nebulização", "Tópica / Dermatológica", "Sonda Enteral (SNE / SNG)").',
+            },
+          },
+          required: ['drugName', 'dose', 'posology', 'frequency', 'schedule', 'route'],
+        },
+      },
+    },
+    required: [
+      'patientName',
+      'patientBed',
+      'patientWard',
+      'patientAge',
+      'patientClCr',
+      'prescriber',
+      'allergies',
+      'extractedItems',
+    ],
+  };
+
+  // API endpoint for Prescription Photo / Scanner / PDF OCR & Clinical Analysis
   app.post('/api/analyze-prescription-photo', async (req, res) => {
-    const { imageBase64, mimeType, patientAllergies, rawOcrText } = req.body;
+    const { imageBase64, mimeType, patientAllergies, rawOcrText } = req.body || {};
 
     if (!imageBase64 && !rawOcrText) {
-      return res.status(400).json({ error: 'Imagem da prescrição não enviada.' });
+      return res.status(400).json({ error: 'Arquivo ou foto da prescrição não enviado.' });
     }
 
-    const cleanBase64 = (imageBase64 || '').replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+    // Properly parse any Data URL (image/* or application/pdf, including optional params like ;filename=...) and preserve true MIME type
+    const rawDataStr = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
+    const dataUrlMatch = rawDataStr.match(/^data:([^;,]+)(?:;[^,]*)*;base64,(.+)$/s);
+    const detectedMime = (dataUrlMatch?.[1] || mimeType || 'image/jpeg').toLowerCase().trim();
+    const cleanBase64 = (dataUrlMatch?.[2] || rawDataStr.replace(/^data:[^,]+,/, '')).replace(/\s+/g, '');
+    const isPdf = detectedMime === 'application/pdf';
+
+    if (!cleanBase64 && !rawOcrText) {
+      return res.status(400).json({ error: 'Não foi possível ler o conteúdo do arquivo enviado.' });
+    }
 
     const prompt = `
-Analise cuidadosamente a imagem desta prescrição/receita médica hospitalar ou ambulatorial.
-Leia TODO o texto impresso ou manuscrito visível na foto e extraia com máxima fidelidade apenas o que está escrito na imagem (NÃO invente nomes nem medicamentos que não estejam na foto):
-1. "patientName": Nome completo do paciente escrito na prescrição/receita (se não estiver visível na foto, retorne "").
-2. "patientBed": Número ou identificação do Leito / Quarto / Box escrito na prescrição (ex: "302", "Leito 12-A", "Box 04"; se não constar na foto, retorne "").
-3. "patientWard": Setor, Unidade, Ala, Clínica, Enfermaria, UTI ou local onde o paciente está internado/atendido escrito na prescrição (ex: "UTI Adulto", "Enfermaria Clínica Médica", "Pronto Socorro"; se não constar na foto, retorne "").
-4. "patientAge": Idade do paciente escrita na prescrição (ex: "64 anos"; se não constar, retorne "").
-5. "patientClCr": Função renal / ClCr / Creatinina se constar na prescrição (caso contrário, retorne "").
-6. "prescriber": Nome do médico prescritor e CRM se visível na receita (caso contrário, retorne "").
-7. "extractedItems": Lista com TODOS os medicamentos prescritos na imagem, contendo para cada medicamento:
-   - "drugName": Nome exato do medicamento / princípio ativo lido na foto
-   - "dose": Concentração ou dose lida na foto (ex: "500mg", "1g", "40mg", "10mg/mL")
-   - "posology": Instrução posológica completa lida na foto (ex: "1 comprimido VO de 8/8h", "1 frasco EV lento de 12/12h")
-   - "frequency": Frequência lida na foto (ex: "8/8h", "12/12h", "6/6h", "1x ao dia", "ACM")
-   - "schedule": Horários aprazados na prescrição ou sugestão de aprazamento hospitalar correspondente (ex: "06:00 - 14:00 - 22:00", "08:00 - 20:00")
-   - "route": Via de administração lida na foto (ex: "Oral", "Intravenosa", "Intramuscular", "Subcutânea", "Inalatória", "Sonda Enteral")
+Você é um Farmacêutico Clínico Hospitalar Sênior especialista em leitura (OCR clínico) de prescrições médicas brasileiras (prescrições eletrônicas de sistemas como Tasy, MV Soul, Pep, Wareline, SUS, receitas ambulatoriais impressas, receitas de controle especial e receitas manuscritas).
 
-Retorne estritamente um objeto JSON válido com o formato:
-{
-  "patientName": "string",
-  "patientBed": "string",
-  "patientWard": "string",
-  "patientAge": "string",
-  "patientClCr": "string",
-  "prescriber": "string",
-  "extractedItems": [
-    {
-      "drugName": "string",
-      "dose": "string",
-      "posology": "string",
-      "frequency": "string",
-      "schedule": "string",
-      "route": "string"
-    }
-  ]
-}
+Examine CUIDADOSAMENTE TODA a imagem ou PDF enviado — inclusive se estiver inclinado, rotacionado (90°/180°/270°), com letras pequenas, tabelas densas, carimbos, etiquetas hospitalares ou caligrafia médica manuscrita.
+
+REGRAS CRÍTICAS DE EXTRAÇÃO (LEIA TUDO SEM OMITIR NENHUM CAMPO PRESENTE):
+1. NOME DO PACIENTE ("patientName"):
+   - Procure no topo, cabeçalho, etiquetas, caixas de identificação, campos "Paciente:", "Nome:", "Nome do Paciente:", "Beneficiário:", "Usuário:", "Para:", "Sr./Sra.", ou o nome completo próximo a Prontuário/Atendimento/CPF/CNS/Nascimento/Leito.
+   - Extraia o nome completo exatamente como consta no documento (não confunda com o nome do hospital ou do médico).
+
+2. ALERGIAS ("allergies") — ATENÇÃO MÁXIMA:
+   - Inspecione TODO o documento (cabeçalho, tarjas/faixas vermelhas ou destacadas, quadros de alerta, rodapé, lateral e anotações manuscritas) procurando palavras como: "ALERGIA", "ALERGIAS", "ALÉRGICO A", "HIPERSENSIBILIDADE", "REAÇÃO ALÉRGICA", "INTOLERÂNCIA", "NÃO PODE TOMAR", "CONTRAINDICADO POR ALERGIA".
+   - Se houver qualquer alergia citada (ex: "Alergia: Dipirona e Penicilina", "Alérgico à Sulfa / Iodo / AINEs"), inclua CADA alérgeno separadamente no array "allergies" (ex: ["Dipirona", "Penicilina"]).
+   - Se o documento disser explicitamente "Nega alergias", "Sem alergias conhecidas", "Não refere", "NKDA", "Nenhuma" ou não citar alergias, retorne [].
+
+3. LEITO, SETOR, IDADE, FUNÇÃO RENAL E PRESCRITOR:
+   - "patientBed": Leito, Quarto, Box ou Enfermaria/Leito (ex: "302-A", "Box 02").
+   - "patientWard": Setor, Unidade, Clínica, Ala, UTI, Pronto-Socorro, Enfermaria.
+   - "patientAge": Idade explícita (ex: "64 anos") ou idade calculada a partir da Data de Nascimento (DN) se visível.
+   - "patientClCr": ClCr, TFG ou Creatinina se constar.
+   - "prescriber": Nome do médico e número do CRM/UF (verifique assinatura, rodapé e carimbo).
+
+4. TODOS OS MEDICAMENTOS PRESCRITOS ("extractedItems"):
+   - Extraia ABSOLUTAMENTE TODOS os medicamentos, antibióticos, analgésicos, sintomáticos (ACM/SN), insulinas e soros/soluções parenterais listados na prescrição (não pule itens em tabelas ou páginas).
+   - Decifre abreviações médicas brasileiras corretamente:
+     * VO = Oral (VO) | EV ou IV = Intravenosa (IV / EV) | IM = Intramuscular (IM) | SC = Subcutânea (SC) | SL = Sublingual (SL) | NBZ/INAL = Inalatória / Nebulização | SNE/SNG = Sonda Enteral (SNE / SNG) | TOP/OFT = Tópica / Dermatológica
+     * SF 0,9% = Cloreto de Sódio 0,9% | SG 5% = Soro Glicosado 5% | RL = Ringer Lactato | DIP = Dipirona | PLASIL = Metoclopramida | BUSCOPAN = Butilbrometo de Escopolamina | ACM / S/N = Se necessário (ACM) | DU = Dose única | CP/COMP = Comprimido | AMP = Ampola | FA/FR = Frasco-Ampola
+   - NUNCA invente medicamentos, nomes de pacientes ou alergias que não estejam no documento.
+   - NÃO inclua cuidados de enfermagem não-medicamentosos (como "dieta livre", "cabeceira elevada 30°", "sinais vitais 6/6h", "mudança de decúbito") na lista de medicamentos.
 `;
 
     try {
       if (!process.env.GEMINI_API_KEY) {
-        throw new Error('Chave Gemini ausente');
+        throw new Error('Chave de API Gemini ausente no servidor.');
       }
 
       const textOutput = await generateWithModelFallback(
@@ -771,14 +982,18 @@ Retorne estritamente um objeto JSON válido com o formato:
           parts: [
             {
               inlineData: {
-                mimeType: mimeType || 'image/jpeg',
+                mimeType: detectedMime,
                 data: cleanBase64,
               },
             },
             { text: prompt },
           ],
         },
-        'Você é um sistema especialista de OCR farmacêutico hospitalar. Leia exatamente o nome do paciente, leito, setor/local de internação, idade, médico e todos os medicamentos, doses, vias e posologias presentes na imagem da prescrição médica. Nunca invente dados que não estão na imagem. Retorne apenas JSON válido.'
+        'Você é um sistema especialista de OCR clínico hospitalar de altíssima precisão. Extraia com 100% de fidelidade o nome do paciente, TODAS as alergias registradas, leito, setor, idade, prescritor e TODOS os medicamentos com dose, via, frequência, horários e posologia. Nunca omita alergias nem o nome do paciente quando presentes no documento. Retorne exclusivamente o JSON conforme o schema.',
+        {
+          responseSchema: PRESCRIPTION_OCR_SCHEMA,
+          thinkingLevel: ThinkingLevel.MEDIUM,
+        }
       );
 
       const cleanedJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
@@ -798,6 +1013,10 @@ Retorne estritamente um objeto JSON válido com o formato:
             }))
         : [];
 
+      const extractedAllergies = sanitizeExtractedAllergies(parsed.allergies);
+      const passedAllergies = sanitizeExtractedAllergies(patientAllergies);
+      const combinedAllergies = sanitizeExtractedAllergies([...extractedAllergies, ...passedAllergies]);
+
       const extractedPatientInfo = {
         patientName: (parsed.patientName || '').trim(),
         patientBed: (parsed.patientBed || '').trim(),
@@ -807,7 +1026,7 @@ Retorne estritamente um objeto JSON válido com o formato:
       };
 
       const analysis = extractedItems.length > 0
-        ? buildLocalClinicalAnalysis(extractedItems, patientAllergies, extractedPatientInfo)
+        ? buildLocalClinicalAnalysis(extractedItems, combinedAllergies, extractedPatientInfo)
         : null;
 
       return res.json({
@@ -817,11 +1036,21 @@ Retorne estritamente um objeto JSON válido com o formato:
         patientAge: extractedPatientInfo.patientAge,
         patientClCr: extractedPatientInfo.patientClCr,
         prescriber: (parsed.prescriber || '').trim(),
+        allergies: extractedAllergies,
         extractedItems,
-        analysis
+        analysis,
+        ocrEngine: 'gemini-vision'
       });
     } catch (geminiError: any) {
-      console.warn('Gemini Vision indisponível para leitura da foto, executando OCR óptico local (Tesseract.js):', geminiError.message);
+      console.warn('Gemini Vision falhou para leitura da prescrição:', geminiError?.status || geminiError?.message);
+
+      // Tesseract only supports raster images (PNG/JPEG/BMP/WebP), never PDFs
+      if (isPdf) {
+        return res.status(502).json({
+          error:
+            'Não foi possível ler o arquivo PDF da prescrição neste momento. Tente enviar novamente ou tire uma foto nítida da prescrição.'
+        });
+      }
 
       try {
         let ocrText = typeof rawOcrText === 'string' && rawOcrText.trim().length > 0 ? rawOcrText : '';
@@ -832,8 +1061,13 @@ Retorne estritamente um objeto JSON válido com o formato:
         }
 
         const parsedOcr = parsePrescriptionFromOcrText(ocrText);
+        const combinedAllergies = sanitizeExtractedAllergies([
+          ...parsedOcr.allergies,
+          ...(Array.isArray(patientAllergies) ? patientAllergies : [])
+        ]);
+
         const analysis = parsedOcr.extractedItems.length > 0
-          ? buildLocalClinicalAnalysis(parsedOcr.extractedItems, patientAllergies, {
+          ? buildLocalClinicalAnalysis(parsedOcr.extractedItems, combinedAllergies, {
               patientName: parsedOcr.patientName,
               patientBed: parsedOcr.patientBed,
               patientWard: parsedOcr.patientWard,
@@ -848,14 +1082,16 @@ Retorne estritamente um objeto JSON válido com o formato:
           patientAge: parsedOcr.patientAge,
           patientClCr: '',
           prescriber: parsedOcr.prescriber,
+          allergies: parsedOcr.allergies,
           rawOcrText: ocrText,
           extractedItems: parsedOcr.extractedItems,
-          analysis
+          analysis,
+          ocrEngine: 'tesseract-fallback'
         });
       } catch (ocrError: any) {
         console.error('Erro no OCR local:', ocrError);
         return res.status(500).json({
-          error: 'Não foi possível ler a imagem da prescrição. Verifique se a foto está nítida e bem iluminada.'
+          error: 'Não foi possível ler o arquivo ou imagem da prescrição. Verifique se está nítido e tente novamente.'
         });
       }
     }
