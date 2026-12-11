@@ -125,7 +125,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             {filteredMeds.length > 0 ? (
               filteredMeds.map((med) => {
                 const tarja = getRealisticTarjaBadge(med);
-                const pregInfo = getPregnancySafetyInfo(med);
                 return (
                   <button
                     key={med.id}
@@ -139,22 +138,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                         {med.activePrinciple || med.therapeuticClass}
                       </p>
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      <span className={`rounded-md px-2.5 py-0.5 text-[11px] whitespace-nowrap ${tarja.className}`}>
-                        {tarja.label}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${pregInfo.badgeClassName}`}
-                        title={pregInfo.detailLabel}
-                      >
-                        {pregInfo.level === 'safe' ? (
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="w-3 h-3 shrink-0" />
-                        )}
-                        <span>{pregInfo.shortLabel}</span>
-                      </span>
-                    </div>
+                    <span className={`rounded-md px-2.5 py-0.5 text-[11px] whitespace-nowrap shrink-0 ${tarja.className}`}>
+                      {tarja.label}
+                    </span>
                   </button>
                 );
               })
@@ -314,7 +300,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
             {recentMeds.map((med) => {
               const tarja = getRealisticTarjaBadge(med);
-              const pregInfo = getPregnancySafetyInfo(med);
               return (
                 <button
                   key={med.id}
@@ -328,22 +313,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       {med.activePrinciple || med.therapeuticClass}
                     </p>
                   </div>
-                  <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className={`whitespace-nowrap rounded-md px-2.5 py-0.5 text-[11px] ${tarja.className}`}>
-                      {tarja.label}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${pregInfo.badgeClassName}`}
-                      title={pregInfo.detailLabel}
-                    >
-                      {pregInfo.level === 'safe' ? (
-                        <CheckCircle2 className="w-3 h-3 shrink-0" />
-                      ) : (
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
-                      )}
-                      <span>{pregInfo.shortLabel}</span>
-                    </span>
-                  </div>
+                  <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] ${tarja.className}`}>
+                    {tarja.label}
+                  </span>
                 </button>
               );
             })}

@@ -387,12 +387,11 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
         </div>
       )}
 
-      {/* Clean Clinical Medication List: Drug Name + Active Principle + Realistic Packaging Tarja + Pregnancy Badge */}
+      {/* Clean Clinical Medication List: Drug Name + Active Principle + Realistic Packaging Tarja Badge */}
       {displayedMeds.length > 0 ? (
         <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           {displayedMeds.map((med) => {
             const tarjaBadge = getRealisticTarjaBadge(med);
-            const pregInfo = getPregnancySafetyInfo(med);
             return (
               <button
                 key={med.id}
@@ -409,22 +408,9 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                   </p>
                 </div>
 
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className={`whitespace-nowrap rounded-md px-2.5 py-0.5 text-[11px] ${tarjaBadge.className}`}>
-                    {tarjaBadge.label}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${pregInfo.badgeClassName}`}
-                    title={pregInfo.detailLabel}
-                  >
-                    {pregInfo.level === 'safe' ? (
-                      <CheckCircle2 className="w-3 h-3 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
-                    )}
-                    <span>{pregInfo.shortLabel}</span>
-                  </span>
-                </div>
+                <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${tarjaBadge.className}`}>
+                  {tarjaBadge.label}
+                </span>
               </button>
             );
           })}
