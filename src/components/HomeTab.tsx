@@ -16,13 +16,16 @@ import {
   BookOpen,
   AlertCircle,
   Info,
-  Clock
+  Clock,
+  AlertTriangle,
+  CheckCircle2
 } from 'lucide-react';
 import {
   Medication,
   InterventionLog,
   getMedicationPosology,
-  getMedicationFullBula
+  getMedicationFullBula,
+  getPregnancySafetyInfo
 } from '../data/medications';
 import { usePWAInstall } from '../skills/pwa/usePWAInstall';
 import {
@@ -122,6 +125,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             {filteredMeds.length > 0 ? (
               filteredMeds.map((med) => {
                 const tarja = getRealisticTarjaBadge(med);
+                const pregInfo = getPregnancySafetyInfo(med);
                 return (
                   <button
                     key={med.id}
@@ -135,9 +139,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                         {med.activePrinciple || med.therapeuticClass}
                       </p>
                     </div>
-                    <span className={`rounded-md px-2.5 py-0.5 text-[11px] whitespace-nowrap shrink-0 ${tarja.className}`}>
-                      {tarja.label}
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span className={`rounded-md px-2.5 py-0.5 text-[11px] whitespace-nowrap ${tarja.className}`}>
+                        {tarja.label}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${pregInfo.badgeClassName}`}
+                        title={pregInfo.detailLabel}
+                      >
+                        {pregInfo.level === 'safe' ? (
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>{pregInfo.shortLabel}</span>
+                      </span>
+                    </div>
                   </button>
                 );
               })
@@ -297,6 +314,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
             {recentMeds.map((med) => {
               const tarja = getRealisticTarjaBadge(med);
+              const pregInfo = getPregnancySafetyInfo(med);
               return (
                 <button
                   key={med.id}
@@ -310,9 +328,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       {med.activePrinciple || med.therapeuticClass}
                     </p>
                   </div>
-                  <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] ${tarja.className}`}>
-                    {tarja.label}
-                  </span>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className={`whitespace-nowrap rounded-md px-2.5 py-0.5 text-[11px] ${tarja.className}`}>
+                      {tarja.label}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${pregInfo.badgeClassName}`}
+                      title={pregInfo.detailLabel}
+                    >
+                      {pregInfo.level === 'safe' ? (
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                      )}
+                      <span>{pregInfo.shortLabel}</span>
+                    </span>
+                  </div>
                 </button>
               );
             })}
@@ -336,9 +367,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
                     {selectedMed.category}
                   </span>
-                  <span className={`rounded-md px-2 py-0.5 text-[11px] ${getRealisticTarjaBadge(selectedMed).className}`}>
+                  <span className={`rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${getRealisticTarjaBadge(selectedMed).className}`}>
                     {getRealisticTarjaBadge(selectedMed).label}
                   </span>
+                  {(() => {
+                    const pregInfo = getPregnancySafetyInfo(selectedMed);
+                    return (
+                      <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${pregInfo.badgeClassName}`}>
+                        {pregInfo.level === 'safe' ? (
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>Gravidez: {pregInfo.shortLabel}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
                 <h2 className="mt-2 text-lg font-bold text-slate-900">{selectedMed.name}</h2>
                 <p className="text-xs text-slate-500">{selectedMed.therapeuticClass}</p>
@@ -451,12 +495,29 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </ul>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-700">Risco na Gravidez</span>
-                <span className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 border border-slate-200/80">
-                  Categoria {selectedMed.pregnancyCategory}
-                </span>
-              </div>
+              {(() => {
+                const pregInfo = getPregnancySafetyInfo(selectedMed);
+                return (
+                  <div className={`rounded-xl p-4 border space-y-2 ${pregInfo.cardClassName}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider">
+                        Uso na Gravidez • Categoria {pregInfo.categoryCode}
+                      </span>
+                      <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs whitespace-nowrap ${pregInfo.badgeClassName}`}>
+                        {pregInfo.level === 'safe' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{pregInfo.shortLabel}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed break-words opacity-95">
+                      {pregInfo.summary}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 space-y-3">
                 <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs uppercase tracking-wider border-b border-slate-200 pb-2">

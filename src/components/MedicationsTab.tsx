@@ -14,12 +14,15 @@ import {
   FileBadge,
   Package,
   Clock,
-  FileText
+  FileText,
+  AlertTriangle,
+  CheckCircle2
 } from 'lucide-react';
 import {
   Medication,
   getMedicationPosology,
-  getMedicationFullBula
+  getMedicationFullBula,
+  getPregnancySafetyInfo
 } from '../data/medications';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
 import { getRealisticTarjaBadge, recordRecentConsultedMedication } from './CapsuleLogo';
@@ -38,6 +41,7 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
   const [selectedTarja, setSelectedTarja] = useState<string>('todas');
   const [selectedSymptom, setSelectedSymptom] = useState<string>('todos');
+  const [selectedPregnancy, setSelectedPregnancy] = useState<string>('todos');
   const [selectedMed, setSelectedMed] = useState<Medication | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [loadingLookup, setLoadingLookup] = useState(false);
@@ -48,7 +52,10 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
   useSwipeBackInterceptor(Boolean(selectedMed), () => setSelectedMed(null));
 
   const hasActiveFilters =
-    selectedCategory !== 'todos' || selectedTarja !== 'todas' || selectedSymptom !== 'todos';
+    selectedCategory !== 'todos' ||
+    selectedTarja !== 'todas' ||
+    selectedSymptom !== 'todos' ||
+    selectedPregnancy !== 'todos';
 
   const commonSymptoms = [
     { id: 'todos', label: 'Todos' },
@@ -97,9 +104,13 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
         med.indication.toLowerCase().includes(symQuery) ||
         med.therapeuticClass.toLowerCase().includes(symQuery);
 
-      return matchesSearch && matchesCategory && matchesTarja && matchesSymptom;
+      const pregInfo = getPregnancySafetyInfo(med);
+      const matchesPregnancy =
+        selectedPregnancy === 'todos' || pregInfo.level === selectedPregnancy;
+
+      return matchesSearch && matchesCategory && matchesTarja && matchesSymptom && matchesPregnancy;
     });
-  }, [medications, searchTerm, selectedCategory, selectedTarja, selectedSymptom]);
+  }, [medications, searchTerm, selectedCategory, selectedTarja, selectedSymptom, selectedPregnancy]);
 
   const displayedMeds = useMemo(() => {
     return filteredMeds.slice(0, visibleCount);
@@ -230,6 +241,7 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                       setSelectedSymptom('todos');
                       setSelectedCategory('todos');
                       setSelectedTarja('todas');
+                      setSelectedPregnancy('todos');
                       setVisibleCount(48);
                     }}
                     className="text-xs font-medium text-blue-600 hover:underline"
@@ -328,6 +340,43 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Uso na Gravidez */}
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <AlertTriangle className="w-3.5 h-3.5 text-slate-500" /> Uso na Gravidez
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'todos', label: 'Todos' },
+                  { id: 'safe', label: 'Compatível (Pode)' },
+                  { id: 'caution', label: 'Cautela (Cat. C)' },
+                  { id: 'risk', label: 'Risco (Evitar)' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPregnancy(opt.id);
+                      setVisibleCount(48);
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                      selectedPregnancy === opt.id
+                        ? opt.id === 'safe'
+                          ? 'bg-emerald-600 text-white'
+                          : opt.id === 'risk'
+                            ? 'bg-red-600 text-white'
+                            : opt.id === 'caution'
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -338,11 +387,12 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
         </div>
       )}
 
-      {/* Clean Clinical Medication List: Only Drug Name + Active Principle + Realistic Packaging Tarja Badge */}
+      {/* Clean Clinical Medication List: Drug Name + Active Principle + Realistic Packaging Tarja + Pregnancy Badge */}
       {displayedMeds.length > 0 ? (
         <div className="rounded-xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           {displayedMeds.map((med) => {
             const tarjaBadge = getRealisticTarjaBadge(med);
+            const pregInfo = getPregnancySafetyInfo(med);
             return (
               <button
                 key={med.id}
@@ -359,9 +409,22 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                   </p>
                 </div>
 
-                <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${tarjaBadge.className}`}>
-                  {tarjaBadge.label}
-                </span>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className={`whitespace-nowrap rounded-md px-2.5 py-0.5 text-[11px] ${tarjaBadge.className}`}>
+                    {tarjaBadge.label}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${pregInfo.badgeClassName}`}
+                    title={pregInfo.detailLabel}
+                  >
+                    {pregInfo.level === 'safe' ? (
+                      <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>{pregInfo.shortLabel}</span>
+                  </span>
+                </div>
               </button>
             );
           })}
@@ -411,9 +474,22 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                   <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
                     {selectedMed.category}
                   </span>
-                  <span className={`rounded-md px-2 py-0.5 text-[11px] ${getRealisticTarjaBadge(selectedMed).className}`}>
+                  <span className={`rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${getRealisticTarjaBadge(selectedMed).className}`}>
                     {getRealisticTarjaBadge(selectedMed).label}
                   </span>
+                  {(() => {
+                    const pregInfo = getPregnancySafetyInfo(selectedMed);
+                    return (
+                      <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap ${pregInfo.badgeClassName}`}>
+                        {pregInfo.level === 'safe' ? (
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>Gravidez: {pregInfo.shortLabel}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
                 <h2 className="mt-2 text-lg font-bold text-slate-900">{selectedMed.name}</h2>
                 <p className="text-xs text-slate-500">{selectedMed.therapeuticClass}</p>
@@ -535,13 +611,30 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 </ul>
               </div>
 
-              {/* Pregnancy Category */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3.5 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-700">Risco na Gravidez</span>
-                <span className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 border border-slate-200/80">
-                  Categoria {selectedMed.pregnancyCategory}
-                </span>
-              </div>
+              {/* Uso na Gravidez */}
+              {(() => {
+                const pregInfo = getPregnancySafetyInfo(selectedMed);
+                return (
+                  <div className={`rounded-xl p-4 border space-y-2 ${pregInfo.cardClassName}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider">
+                        Uso na Gravidez • Categoria {pregInfo.categoryCode}
+                      </span>
+                      <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs whitespace-nowrap ${pregInfo.badgeClassName}`}>
+                        {pregInfo.level === 'safe' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{pregInfo.shortLabel}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed break-words opacity-95">
+                      {pregInfo.summary}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Texto Completo da Bula (Monografia ANVISA) */}
               <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 space-y-3">

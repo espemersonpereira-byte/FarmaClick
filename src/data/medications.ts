@@ -69,6 +69,181 @@ export interface RawAnvisaRecord {
   rh?: number; // hospital restriction (1 = Sim, 0 = Não)
 }
 
+export interface PregnancySafetyInfo {
+  level: 'safe' | 'caution' | 'risk';
+  categoryCode: 'A' | 'B' | 'C' | 'D' | 'X';
+  shortLabel: string;
+  detailLabel: string;
+  summary: string;
+  badgeClassName: string;
+  cardClassName: string;
+}
+
+function normalizeForPregnancyMatch(str: string): string {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+}
+
+export function classifyPregnancySafetyFromText(
+  name: string,
+  activePrinciple?: string,
+  therapeuticClass?: string,
+  existingCategory?: string
+): PregnancySafetyInfo {
+  const combined = normalizeForPregnancyMatch(
+    `${name || ''} ${activePrinciple || ''} ${therapeuticClass || ''}`
+  );
+
+  // 1. CATEGORY X — Teratogenic / Absolutely contraindicated in pregnancy
+  if (
+    /\b(ISOTRETINOINA|ROACUTAN|ACITRETINA|TRETINOINA|ADAPALENO|TAZAROTENO|TALIDOMIDA|LENALIDOMIDA|POMALIDOMIDA|SINVASTATINA|ATORVASTATINA|ROSUVASTATINA|PRAVASTATINA|PITAVASTATINA|LOVASTATINA|FLUVASTATINA|EZETIMIBA|FENOFIBRATO|CIPROFIBRATO|BEZAFIBRATO|GENFIBROZILA|ETINILESTRADIOL|ESTRADIOL|ESTRIOL|ESTROGENO|LEVONORGESTREL|DESOGESTREL|GESTODENO|DROSPIRENONA|CIPROTERONA|DIENOGESTE|CLORMADINONA|NORETISTERONA|MEDROXIPROGESTERONA|TESTOSTERONA|OXANDROLONA|NANDROLONA|DANAZOL|FINASTERIDA|DUTASTERIDA|CLOMIFENO|TAMOXIFENO|RALOXIFENO|ANASTROZOL|LETROZOL|EXEMESTANO|FULVESTRANTO|BICALUTAMIDA|FLUTAMIDA|ABIRATERONA|ENZALUTAMIDA|METOTREXATO|LEFLUNOMIDA|MICOFENOLATO|CICLOFOSFAMIDA|CLORAMBUCILA|CISPLATINA|CARBOPLATINA|OXALIPLATINA|DOXORRUBICINA|PACLITAXEL|DOCETAXEL|FLUOROURACILA|CAPECITABINA|TEMOZOLOMIDA|IMATINIBE|SUNITINIBE|SORAFENIBE|BORTEZOMIBE|RIBAVIRINA|MISOPROSTOL|ERGOTAMINA|DIIDROERGOTAMINA|METILERGOMETRINA|VARFARINA|MAREVAN|FEMPROCUMONA|RIVAROXABANA|XARELTO|APIXABANA|ELIQUIS|DABIGATRANA|EDOXABANA|BOSENTANA|AMBRISENTANA|MACITENTANA|RIOCIGUATE)\b|ANTINEOPLASIC|QUIMIOTERAPIC|CITOTOXIC|ANTICONCEPCIONAL|CONTRACEPTIV|ANTILIPEMIC|HIPOLIPEMIANTE|VACINA.*(?:FEBRE AMARELA|TRIPLICE VIRAL|VARICELA|BCG|SARAMPO|RUBEOLA|DENGUE)/i.test(
+      combined
+    )
+  ) {
+    return {
+      level: 'risk',
+      categoryCode: 'X',
+      shortLabel: 'Risco',
+      detailLabel: 'Alto Risco na Gravidez • Contraindicado (Cat. X)',
+      summary:
+        'Contraindicado na gestação. Evidência comprovada de teratogenicidade ou risco fetal grave que supera qualquer benefício.',
+      badgeClassName: 'bg-red-600 text-white font-semibold',
+      cardClassName: 'bg-red-50 border-red-200 text-red-900',
+    };
+  }
+
+  // 2. CATEGORY D / HIGH FETAL RISK — Contraindicated or major documented risk in pregnancy
+  if (
+    /\b(LOSARTANA|VALSARTANA|CANDESARTANA|TELMISARTANA|OLMESARTANA|IRBESARTANA|AZILSARTANA|ENALAPRIL|CAPTOPRIL|RAMIPRIL|LISINOPRIL|PERINDOPRIL|BENAZEPRIL|FOSINOPRIL|QUINAPRIL|SACUBITRIL|ALISQUIRENO|CLONAZEPAM|RIVOTRIL|DIAZEPAM|ALPRAZOLAM|LORAZEPAM|BROMAZEPAM|MIDAZOLAM|CLOBAZAM|FLUNITRAZEPAM|CLORDIAZEPOXIDO|NITRAZEPAM|ESTAZOLAM|ZOLPIDEM|ZOPICLONA|ESZOPICLONA|VALPROATO|ACIDO VALPROICO|DIVALPROATO|CARBAMAZEPINA|FENITOINA|FENOBARBITAL|PRIMIDONA|TOPIRAMATO|LITIO|OXCARBAZEPINA|PREGABALINA|GABAPENTINA|PAROXETINA|IMIPRAMINA|CLOMIPRAMINA|NORTRIPTILINA|AMITRIPTILINA|IBUPROFENO|DICLOFENACO|NIMESULIDA|CETOPROFENO|MELOXICAM|PIROXICAM|TENOXICAM|NAPROXENO|CELECOXIBE|ETORICOXIBE|CETOROLACO|INDOMETACINA|ACIDO MEFENAMICO|ACECLOFENACO|LOXOPROFENO|FLURBIPROFENO|ETODOLACO|TORAGESIC|CATAFLAM|VOLTAREN|PROFENID|ALIVIUM|ADVIL|BUSCOFEM|DIPIRONA|NOVALGINA|METAMIZOL|ANADOR|DORFLEX|NEOSALDINA|LISADOR|DOXICICLINA|TETRACICLINA|MINOCICLINA|LIMECICLINA|OXITETRACICLINA|TIGECICLINA|GENTAMICINA|AMICACINA|TOBRAMICINA|ESTREPTOMICINA|CIPROFLOXACINO|LEVOFLOXACINO|MOXIFLOXACINO|NORFLOXACINO|OFLOXACINO|GEMIFLOXACINO|SULFAMETOXAZOL|TRIMETOPRIMA|BACTRIM|SULFADIAZINA|CLORANFENICOL|CLARITROMICINA|FLUCONAZOL|ITRACONAZOL|CETOCONAZOL|VORICONAZOL|POSACONAZOL|AMIODARONA|ATENOLOL|ESPIRONOLACTONA|HIDROCLOROTIAZIDA|CLORTALIDONA|INDAPAMIDA|MORFINA|FENTANIL|OXICODONA|METADONA|PETIDINA|CODEINA|TRAMADOL|BUPRENORFINA|REMIFENTANIL|SUFENTANIL|ALFENTANIL|METILFENIDATO|LISDEXANFETAMINA|ANFEPRAMONA|FEMPROPOREX|SIBUTRAMINA|SEMAGLUTIDA|LIRAGLUTIDA|DULAGLUTIDA|TIRZEPATIDA|DAPAGLIFLOZINA|EMPAGLIFLOZINA|CANAGLIFLOZINA|PIOGLITAZONA|GLIMEPIRIDA|GLICLAZIDA|GLIBENCLAMIDA|COLCHICINA|PROPILTIOURACILA|METIMAZOL|TIAMAZOL|PRIMAQUINA|ALBENDAZOL|MEBENDAZOL|IVERMECTINA|SECNIDAZOL|TINIDAZOL|CARISOPRODOL|CICLOBENZAPRINA|ORFENADRINA|TIZANIDINA|BACLOFENO|FENILEFRINA|PSEUDOEFEDRINA|ISOMETEPTENO|SUMATRIPTANA|NARATRIPTANA|RIZATRIPTANA|ZOLMITRIPTANA|BROMOCRIPTINA|CABERGOLINA|ACIDO ACETILSALICILICO|ASPIRINA|AAS)\b|BENZODIAZEP|ANTI-?INFLAMATORIO|QUINOLONA|TETRACICLINA|AMINOGLICOSIDEO|ANTICONVULSIVANTE|ANTIEPILEPTICO/i.test(
+      combined
+    )
+  ) {
+    let specificSummary =
+      'Evidência de risco fetal humano. Contraindicado ou uso altamente restrito na gestação — avaliar alternativa segura.';
+    if (/IBUPROFENO|DICLOFENACO|NIMESULIDA|CETOPROFENO|MELOXICAM|PIROXICAM|NAPROXENO|CELECOXIBE|CETOROLACO|ANTI-?INFLAMATORIO/i.test(combined)) {
+      specificSummary =
+        'AINE contraindicado na gravidez (especialmente a partir da 20ª semana / 3º trimestre): risco de fechamento precoce do ducto arterioso, lesão renal fetal e oligoidrâmnio.';
+    } else if (/DIPIRONA|NOVALGINA|METAMIZOL|DORFLEX|NEOSALDINA|ANADOR|LISADOR/i.test(combined)) {
+      specificSummary =
+        'Contraindicada no 1º e 3º trimestres da gestação pela ANVISA (risco de alterações hematológicas e fechamento precoce do ducto arterioso). Preferir Paracetamol.';
+    } else if (/LOSARTANA|VALSARTANA|CANDESARTANA|TELMISARTANA|OLMESARTANA|ENALAPRIL|CAPTOPRIL|RAMIPRIL|LISINOPRIL|PERINDOPRIL/i.test(combined)) {
+      specificSummary =
+        'IECA/BRA contraindicado na gestação: causa fetotoxicidade renal grave, oligoidrâmnio, hipoplasia pulmonar e óbito fetal. Preferir Metildopa ou Nifedipino.';
+    } else if (/CLONAZEPAM|RIVOTRIL|DIAZEPAM|ALPRAZOLAM|LORAZEPAM|BROMAZEPAM|MIDAZOLAM|ZOLPIDEM|BENZODIAZEP/i.test(combined)) {
+      specificSummary =
+        'Contraindicado na gravidez: risco de malformações, sedação neonatal, hipotonia e síndrome de abstinência no recém-nascido.';
+    } else if (/CIPROFLOXACINO|LEVOFLOXACINO|MOXIFLOXACINO|NORFLOXACINO|QUINOLONA/i.test(combined)) {
+      specificSummary =
+        'Fluoroquinolona contraindicada na gestação pelo risco de artropatia e toxicidade na cartilagem fetal.';
+    } else if (/DOXICICLINA|TETRACICLINA|MINOCICLINA/i.test(combined)) {
+      specificSummary =
+        'Tetraciclina contraindicada na gestação: risco de alteração da formação óssea, descoloração dentária fetal e hepatotoxicidade materna.';
+    } else if (/VALPROATO|ACIDO VALPROICO|DIVALPROATO|CARBAMAZEPINA|FENITOINA|FENOBARBITAL|TOPIRAMATO|LITIO/i.test(combined)) {
+      specificSummary =
+        'Alto risco teratogênico documentado (defeitos do tubo neural e malformações congênitas). Requer avaliação obstétrica e neurológica rigorosa.';
+    }
+    return {
+      level: 'risk',
+      categoryCode: 'D',
+      shortLabel: 'Risco',
+      detailLabel: 'Risco na Gravidez • Evitar / Contraindicado (Cat. D)',
+      summary: specificSummary,
+      badgeClassName: 'bg-red-600 text-white font-semibold',
+      cardClassName: 'bg-red-50 border-red-200 text-red-900',
+    };
+  }
+
+  // 3. CATEGORY A — Proven safe in human pregnancy studies
+  if (
+    /\b(ACIDO FOLICO|FOLATO|METILFOLATO|SULFATO FERROSO|FERRO QUELATO|HIDROXIDO DE FERRO|SACARATO DE HIDROXIDO FERRICO|NORIPURUM|NEUTROFER|LEVOTIROXINA|PURAN T4|EUTHYROX|SYNTHROID|CLORETO DE SODIO|SORO FISIOLOGICO|SOLUCAO FISIOLOGICA|REIDRATACAO ORAL|REIDRATANTE ORAL|RINGER LACTATO|SULFATO DE MAGNESIO|CLORETO DE POTASSIO|CARBONATO DE CALCIO|CITRATO DE CALCIO|TIAMINA|PIRIDOXINA|CIANOCOBALAMINA|ACIDO ASCORBICO)\b/i.test(
+      combined
+    ) &&
+    !/RETINOL|VITAMINA A/i.test(combined)
+  ) {
+    return {
+      level: 'safe',
+      categoryCode: 'A',
+      shortLabel: 'Compatível',
+      detailLabel: 'Compatível na Gravidez • Seguro (Cat. A)',
+      summary:
+        'Pode ser utilizado na gravidez sob orientação médica. Estudos controlados não demonstraram risco fetal.',
+      badgeClassName: 'bg-emerald-600 text-white font-semibold',
+      cardClassName: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+    };
+  }
+
+  // 4. CATEGORY B — Well-established pregnancy-compatible first-line medications (strict whitelist)
+  if (
+    /\b(PARACETAMOL|TYLENOL|DORICO|AMOXICILINA|CLAVULIN|AMPICILINA|BENZILPENICILINA|OXACILINA|PIPERACILINA|TAZOBACTAM|CEFALEXINA|CEFADROXILA|CEFAZOLINA|CEFUROXIMA|CEFTRIAXONA|CEFTAZIDIMA|CEFEPIMA|AZITROMICINA|ZITROMAX|ERITROMICINA|FOSFOMICINA|CLINDAMICINA|MEROPENEM|ERTAPENEM|METILDOPA|ALDOMET|HIDRALAZINA|NIFEDIPINO|INSULINA|METFORMINA|GLIFAGE|METOCLOPRAMIDA|PLASIL|MECLIZINA|DIMENIDRINATO|DRAMIN|SIMETICONA|LUFTAL|LACTULOSE|SUCRALFATO|HIDROXIDO DE ALUMINIO|HIDROXIDO DE MAGNESIO|FAMOTIDINA|PANTOPRAZOL|LORATADINA|CETIRIZINA|DEXCLORFENIRAMINA|POLARAMINE|BUDESONIDA|BECLOMETASONA|SALBUTAMOL|AEROLIN|ENOXAPARINA|CLEXANE|HEPARINA|ACICLOVIR|NISTATINA|CLOTRIMAZOL|MICONAZOL)\b/i.test(
+      combined
+    ) &&
+    !/CAFEINA|CLORFENIRAMINA|PSEUDOEFEDRINA|FENILEFRINA|CODEINA|TRAMADOL|CARISOPRODOL|DICLOFENACO|IBUPROFENO|DIPIRONA/i.test(
+      combined
+    )
+  ) {
+    return {
+      level: 'safe',
+      categoryCode: 'B',
+      shortLabel: 'Compatível',
+      detailLabel: 'Compatível na Gravidez (Cat. B)',
+      summary:
+        'Pode ser utilizado na gravidez sob orientação médica. Amplamente respaldado como opção segura na prática obstétrica.',
+      badgeClassName: 'bg-emerald-600 text-white font-semibold',
+      cardClassName: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+    };
+  }
+
+  // Respect explicit D/X on dynamically looked-up or custom records
+  const normExisting = normalizeForPregnancyMatch(existingCategory || '');
+  if (/^\s*X\b|\bCATEGORIA\s+X\b/.test(normExisting)) {
+    return {
+      level: 'risk',
+      categoryCode: 'X',
+      shortLabel: 'Risco',
+      detailLabel: 'Alto Risco na Gravidez • Contraindicado (Cat. X)',
+      summary:
+        'Contraindicado na gestação. Risco comprovado de malformação ou dano fetal grave.',
+      badgeClassName: 'bg-red-600 text-white font-semibold',
+      cardClassName: 'bg-red-50 border-red-200 text-red-900',
+    };
+  }
+  if (/^\s*D\b|\bCATEGORIA\s+D\b/.test(normExisting)) {
+    return {
+      level: 'risk',
+      categoryCode: 'D',
+      shortLabel: 'Risco',
+      detailLabel: 'Risco na Gravidez • Evitar / Contraindicado (Cat. D)',
+      summary:
+        'Evidência de risco fetal humano. Contraindicado ou uso altamente restrito na gestação.',
+      badgeClassName: 'bg-red-600 text-white font-semibold',
+      cardClassName: 'bg-red-50 border-red-200 text-red-900',
+    };
+  }
+
+  // 5. DEFAULT: CATEGORY C — Risk cannot be ruled out (conservative clinical stance: never falsely mark unknown drugs as safe!)
+  return {
+    level: 'caution',
+    categoryCode: 'C',
+    shortLabel: 'Cautela',
+    detailLabel: 'Uso com Cautela na Gravidez (Cat. C)',
+    summary:
+      'Risco fetal não descartado. Não utilizar sem prescrição médica; usar somente se o benefício clínico superar os potenciais riscos.',
+    badgeClassName: 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold',
+    cardClassName: 'bg-amber-50 border-amber-200 text-amber-900',
+  };
+}
+
+export function getPregnancySafetyInfo(med: Medication): PregnancySafetyInfo {
+  return classifyPregnancySafetyFromText(
+    med.name,
+    med.activePrinciple,
+    med.therapeuticClass,
+    med.pregnancyCategory
+  );
+}
+
 // Clinical enrichment rules based on ANVISA Therapeutic Classes, Active Principles, and CMED presentations
 export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medication {
   const cleanedName = cleanAnvisaText(raw.n || '').toUpperCase();
@@ -466,6 +641,13 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
   const resolvedExpiry =
     upperName === 'RIVOTRIL' ? '08/2031' : formattedExpiry || '10/2031';
 
+  const resolvedPregnancy = classifyPregnancySafetyFromText(
+    cleanedName,
+    upperPrinciple,
+    upperClass,
+    pregnancyCategory
+  );
+
   return {
     id: `anvisa-${resolvedReg || index}-${index}`,
     name: cleanedName,
@@ -488,7 +670,7 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
     dosageForm: presentations.join(' • '),
     contraindications,
     sideEffects,
-    pregnancyCategory,
+    pregnancyCategory: resolvedPregnancy.categoryCode,
     isAntimicrobial,
     isPsychotropic,
     isHospitalRestricted: raw.rh === 1,
@@ -533,7 +715,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
       'Reações cutâneas alérgicas',
       'Agranulocitose (muito rara)'
     ],
-    pregnancyCategory: 'C',
+    pregnancyCategory: 'D (1º e 3º trimestres)',
     retentionRule: 'Venda livre (MIP - não retém receita)',
     symptoms: [
       'febre',
@@ -990,7 +1172,7 @@ export function getMedicationFullBula(med: Medication): { title: string; content
     },
     {
       title: '6. Advertências, Precauções e Gravidez',
-      content: `Categoria de risco na gravidez: ${med.pregnancyCategory}. Avaliar relação risco-benefício em gestantes, lactantes, idosos e pacientes com disfunção renal ou hepática. ${med.isPsychotropic ? 'Atenção: pode causar sonolência e reduzir a habilidade de dirigir veículos ou operar máquinas.' : ''}`
+      content: `${getPregnancySafetyInfo(med).detailLabel}: ${getPregnancySafetyInfo(med).summary} Avaliar relação risco-benefício em lactantes, idosos e pacientes com disfunção renal ou hepática. ${med.isPsychotropic ? 'Atenção: pode causar sonolência e reduzir a habilidade de dirigir veículos ou operar máquinas.' : ''}`
     },
     {
       title: '7. Reações Adversas e Efeitos Colaterais',
