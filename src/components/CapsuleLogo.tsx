@@ -120,35 +120,50 @@ export const CapsuleLogo: React.FC<CapsuleLogoProps> = ({
 };
 
 export interface RealisticTarjaBadge {
-  label: 'Tarja Preta' | 'Tarja Vermelha' | 'Tarja Amarela' | 'Sem Tarja / MIP';
+  label:
+    | 'Tarja Preta'
+    | 'Tarja Vermelha (Retém)'
+    | 'Tarja Vermelha'
+    | 'Sem Tarja / MIP'
+    | 'Confira a bula';
   className: string;
 }
 
 /**
- * Returns the realistic packaging tarja badge (color & label) for any medication in the catalog.
+ * Returns the accurate regulatory tarja badge for any medication.
+ * Never marks generics as "Tarja Amarela" (the yellow band on Brazilian generics is only the "G" identifier)
+ * and never invents a tarja when the regulatory status is uncertain ("Confira a bula").
  */
 export function getRealisticTarjaBadge(med: Medication): RealisticTarjaBadge {
-  if (med.tarja === 'Preta' || med.isPsychotropic) {
+  if (med.tarja === 'Preta') {
     return {
       label: 'Tarja Preta',
-      className: 'bg-zinc-900 text-white font-medium'
+      className: 'bg-zinc-900 text-white font-semibold',
+    };
+  }
+  if (med.tarja === 'Vermelha (Retém Receita)') {
+    return {
+      label: 'Tarja Vermelha (Retém)',
+      className: 'bg-red-700 text-white font-semibold',
+    };
+  }
+  if (med.tarja === 'Vermelha') {
+    return {
+      label: 'Tarja Vermelha',
+      className: 'bg-red-600 text-white font-semibold',
     };
   }
   if (med.tarja === 'Livre') {
     return {
       label: 'Sem Tarja / MIP',
-      className: 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium'
-    };
-  }
-  if (med.category === 'Genérico') {
-    return {
-      label: 'Tarja Amarela',
-      className: 'bg-amber-400 text-slate-900 font-medium'
+      className:
+        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold',
     };
   }
   return {
-    label: 'Tarja Vermelha',
-    className: 'bg-red-600 text-white font-medium'
+    label: 'Confira a bula',
+    className:
+      'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 font-semibold',
   };
 }
 

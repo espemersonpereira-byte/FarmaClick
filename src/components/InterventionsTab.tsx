@@ -20,7 +20,7 @@ interface InterventionsTabProps {
   onAddIntervention: (log: InterventionLog) => void;
   onDeleteIntervention: (id: string) => void;
   onUpdateStatus: (id: string, status: 'Aceita' | 'Pendente' | 'Rejeitada') => void;
-  userProfile: { name: string; profession: string; workplace: string };
+  userProfile?: { name: string; profession: string; workplace: string };
 }
 
 export const InterventionsTab: React.FC<InterventionsTabProps> = ({
@@ -30,6 +30,11 @@ export const InterventionsTab: React.FC<InterventionsTabProps> = ({
   onUpdateStatus,
   userProfile
 }) => {
+  const safeProfile = userProfile || {
+    name: 'Profissional de Saúde',
+    profession: 'Farmacêutico(a)',
+    workplace: 'Unidade Clínica',
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewModal, setShowNewModal] = useState(false);
   const [statusMenuOpenId, setStatusMenuOpenId] = useState<string | null>(null);
@@ -38,7 +43,7 @@ export const InterventionsTab: React.FC<InterventionsTabProps> = ({
 
   // New intervention form
   const [patientName, setPatientName] = useState('');
-  const [ward, setWard] = useState(userProfile.workplace || 'UTI Geral');
+  const [ward, setWard] = useState(safeProfile.workplace || 'UTI Geral');
   const [medNames, setMedNames] = useState('');
   const [interventionText, setInterventionText] = useState('');
   const [status, setStatus] = useState<'Aceita' | 'Pendente' | 'Rejeitada'>('Aceita');
@@ -62,7 +67,7 @@ export const InterventionsTab: React.FC<InterventionsTabProps> = ({
       timestamp: new Date().toLocaleString('pt-BR'),
       patientName,
       ward,
-      pharmacistName: userProfile.name || 'Farmacêutico(a)',
+      pharmacistName: safeProfile.name || 'Farmacêutico(a)',
       medications: medNames
         .split(',')
         .map((m) => normalizeClinicalDrugName(m.trim()))
@@ -92,7 +97,7 @@ export const InterventionsTab: React.FC<InterventionsTabProps> = ({
           {filtered.length > 0 && (
             <button
               type="button"
-              onClick={() => exportInterventionsReportToPDF(filtered, userProfile)}
+              onClick={() => exportInterventionsReportToPDF(filtered, safeProfile)}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />

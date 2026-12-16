@@ -6,26 +6,63 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { LaunchSplashScreen } from './components/LaunchSplashScreen';
+import { ModeSelectionScreen } from './components/ModeSelectionScreen';
+import { ProfessionalGateModal } from './components/ProfessionalGateModal';
+import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen, upsertSavedAccountLocal } from './components/SplashScreen';
-import { HomeTab } from './components/HomeTab';
 import { MedicationsTab } from './components/MedicationsTab';
-import { InteractionsTab } from './components/InteractionsTab';
-import { PrescriptionsTab, SavedPrescription } from './components/PrescriptionsTab';
-import { InterventionsTab } from './components/InterventionsTab';
-import { ProfileTab } from './components/ProfileTab';
+import { SavedPrescription } from './components/PrescriptionsTab';
 import { SwipeBackContainer, triggerActiveBackInterceptor } from './components/SwipeBackContainer';
+
+// Public Mode Screens (strictly zero doses, zero prescriptions/OCR, zero interventions, zero controlled/conduct)
+import { PublicHomeTab } from './components/public/PublicHomeTab';
+import { PublicMedicationsTab } from './components/public/PublicMedicationsTab';
+import { PublicInteractionsTab } from './components/public/PublicInteractionsTab';
+import { PublicMyMedsTab } from './components/public/PublicMyMedsTab';
+import { PublicMoreTab } from './components/public/PublicMoreTab';
+import { PublicMedicationDetailModal } from './components/public/PublicMedicationDetailModal';
+
+// Professional Mode Screens
+import { ProHomeTab, ProMoreSubView } from './components/pro/ProHomeTab';
+import { ProControlledTab } from './components/pro/ProControlledTab';
+import { ProInteractionsHub } from './components/pro/ProInteractionsHub';
+import { ProMoreTab } from './components/pro/ProMoreTab';
+
 import {
   saveActiveSessionLocal,
   loadAllSavedAccounts,
   deleteUserAccountCompletely,
-  doesRecordBelongToUser
+  doesRecordBelongToUser,
 } from './utils/accountStorage';
 import {
   readPrescriptionsSyncFromLocal,
   loadAllSavedPrescriptions,
   persistNewPrescription,
-  removeSavedPrescription
+  removeSavedPrescription,
 } from './utils/prescriptionStorage';
+import {
+  AppMode,
+  AppSettings,
+  FontSizeMode,
+  PersonalMedicationItem,
+  ProfessionalVerification,
+  ThemeMode,
+  loadAppSettings,
+  saveAppSettings,
+  loadProfessionalVerification,
+  saveProfessionalVerification,
+  loadPublicFavorites,
+  savePublicFavorites,
+  loadPublicRecents,
+  savePublicRecents,
+  loadPersonalMeds,
+  savePersonalMeds,
+  loadProFavorites,
+  saveProFavorites,
+  loadProRecents,
+  saveProRecents,
+} from './utils/appPreferences';
 import {
   INITIAL_MEDICATIONS,
   INITIAL_INTERVENTIONS,
@@ -33,7 +70,7 @@ import {
   InterventionLog,
   RawAnvisaRecord,
   enrichAnvisaRecord,
-  normalizeCatalogDrugKey
+  normalizeCatalogDrugKey,
 } from './data/medications';
 
 export interface UserProfile {
@@ -47,93 +84,55 @@ export interface UserProfile {
   avatarUrl: string;
 }
 
-const TAB_LABELS: Record<string, string> = {
+const PUBLIC_TAB_LABELS: Record<string, string> = {
   inicio: 'Início',
-  medicamentos: 'Medicamentos',
+  remedios: 'Remédios',
   interacoes: 'Interações',
-  receitas: 'Receitas',
-  intervencoes: 'Intervenções',
-  perfil: 'Perfil',
+  'meus-remedios': 'Meus remédios',
+  mais: 'Mais',
 };
 
-const DEMO_PRESCRIPTION_EXAMPLE: SavedPrescription = {
-  id: 'demo_rx_example_01',
-  createdAt: new Date().toISOString(),
-  patientName: 'Paciente Exemplo (Demonstração)',
-  patientBed: '104-A',
-  patientWard: 'Clínica Médica',
-  patientAge: '68 anos',
-  patientClCr: '28 mL/min',
-  prescriberName: 'Dr. Carlos Eduardo Silva (CRM Exemplo)',
-  allergies: ['Sulfa'],
-  items: [
-    {
-      id: 'demo_it_1',
-      drugName: 'Amoxicilina + Clavulanato de Potássio',
-      dose: '875mg + 125mg (Comprimido)',
-      posology: '1 comprimido via oral de 12 em 12 horas',
-      frequency: '12/12h',
-      schedule: '08:00 - 20:00',
-      route: 'Oral (VO)',
-    },
-    {
-      id: 'demo_it_2',
-      drugName: 'Losartana Potássica',
-      dose: '50mg (Comprimido)',
-      posology: '1 comprimido via oral 1x ao dia pela manhã',
-      frequency: '24/24h (1x/dia)',
-      schedule: '08:00',
-      route: 'Oral (VO)',
-    },
-    {
-      id: 'demo_it_3',
-      drugName: 'Espironolactona',
-      dose: '25mg (Comprimido)',
-      posology: '1 comprimido via oral 1x ao dia pela manhã',
-      frequency: '24/24h (1x/dia)',
-      schedule: '08:00',
-      route: 'Oral (VO)',
-    },
-  ],
-  analysisResult: {
-    requiredIntervention: true,
-    interventionSummary:
-      'Exemplo de análise farmacêutica: identificado risco de hipercalemia pela associação Losartana + Espironolactona em paciente com ClCr 28 mL/min e necessidade de ajuste renal da Amoxicilina + Clavulanato.',
-    allergyRisks: [],
-    interactions: [
-      {
-        drug1: 'Losartana Potássica',
-        drug2: 'Espironolactona',
-        severity: 'Grave',
-        description:
-          'Aumento significativo do risco de hipercalemia (potássio sérico elevado), especialmente em pacientes idosos ou com função renal reduzida (ClCr < 30 mL/min).',
-        mechanism:
-          'Efeito aditivo de retenção renal de potássio por bloqueio do receptor AT1 de angiotensina II somado ao antagonismo da aldosterona.',
-        management:
-          'Monitorar potássio sérico e função renal nas primeiras 48-72h ou avaliar substituição/ajuste conforme protocolo institucional.',
-      },
-    ],
-    prescriptionRetention: [
-      {
-        drug: 'Amoxicilina + Clavulanato de Potássio',
-        documentType: 'Receita de Controle Especial em 2 vias (RDC 471/2021 - Antimicrobiano)',
-        note: 'Validade de 10 dias a partir da emissão; retenção da 2ª via na farmácia/drogaria.',
-      },
-    ],
-    therapeuticAdjustments: [
-      'Amoxicilina + Clavulanato (ClCr 28 mL/min): a apresentação 875/125 mg não é recomendada quando ClCr < 30 mL/min; sugere-se ajustar para 500/125 mg de 12/12h.',
-      'Monitorar níveis séricos de potássio e creatinina devido ao uso concomitante de BRA + diurético poupador de potássio.',
-    ],
-  },
-  ownerId: 'demo_visitor_session',
-  ownerEmail: 'demo@farmaclick.local',
+const PRO_TAB_LABELS: Record<string, string> = {
+  inicio: 'Início',
+  farmacos: 'Fármacos',
+  interacoes: 'Interações',
+  controlados: 'Controlados',
+  mais: 'Mais',
 };
 
 export default function App() {
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
+  // Short launch splash on app open
+  const [isLaunching, setIsLaunching] = useState(true);
+
+  // Dual-Mode, Theme, Font Size, Notifications & Professional Verification
+  const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
+  const [proVerification, setProVerification] = useState<ProfessionalVerification | null>(() =>
+    loadProfessionalVerification()
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isProGateOpen, setIsProGateOpen] = useState(false);
+
+  // Navigation State
   const [activeTab, setActiveTabState] = useState<string>('inicio');
   const [tabHistory, setTabHistory] = useState<string[]>([]);
+
+  // Public Mode State
+  const [publicFavorites, setPublicFavorites] = useState<string[]>(() => loadPublicFavorites());
+  const [publicRecents, setPublicRecents] = useState<string[]>(() => loadPublicRecents());
+  const [personalMeds, setPersonalMeds] = useState<PersonalMedicationItem[]>(() => loadPersonalMeds());
+  const [selectedPublicMed, setSelectedPublicMed] = useState<Medication | null>(null);
+  const [publicInitialProblemId, setPublicInitialProblemId] = useState<string | null>(null);
+
+  // Professional Mode State
+  const [proFavorites, setProFavorites] = useState<string[]>(() => loadProFavorites());
+  const [proRecents, setProRecents] = useState<string[]>(() => loadProRecents());
+  const [proMoreSubView, setProMoreSubView] = useState<ProMoreSubView>('hub');
+  const [proInitialSelectedMed, setProInitialSelectedMed] = useState<Medication | null>(null);
+  const [proInteractionsInitialView, setProInteractionsInitialView] = useState<'quick' | 'ocr' | undefined>(undefined);
+  const [showProLoginScreen, setShowProLoginScreen] = useState(false);
+
+  // User Profile & Clinical Data (preserved for Professional Mode)
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [medications, setMedications] = useState<Medication[]>(INITIAL_MEDICATIONS);
   const [isCatalogLoaded, setIsCatalogLoaded] = useState<boolean>(false);
   const [interventions, setInterventions] = useState<InterventionLog[]>(() => {
@@ -149,26 +148,53 @@ export default function App() {
   const [savedPrescriptions, setSavedPrescriptions] = useState<SavedPrescription[]>(() =>
     readPrescriptionsSyncFromLocal()
   );
-
   const [prescriptionToLoadInInteractions, setPrescriptionToLoadInInteractions] =
     useState<SavedPrescription | null>(null);
 
-  const navigateToTab = useCallback(
-    (nextTab: string) => {
-      setActiveTabState((currentTab) => {
-        if (nextTab === currentTab) return currentTab;
-        setTabHistory((prev) => [...prev.slice(-19), currentTab]);
-        try {
-          window.history.pushState({ farmaclickTab: nextTab }, '');
-        } catch {
-          // Ignore in restricted iframe contexts
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return nextTab;
-      });
-    },
-    []
-  );
+  // Ensure saved professional mode actually has a saved verification; otherwise reset to mode selection
+  useEffect(() => {
+    if (settings.mode === 'professional' && !proVerification) {
+      setSettings((prev) => ({ ...prev, mode: null }));
+    }
+  }, [settings.mode, proVerification]);
+
+  // Sync theme (.dark) and accessible font size on <html>
+  useEffect(() => {
+    const html = document.documentElement;
+    if (settings.theme === 'dark') {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
+    }
+    html.classList.remove('fc-font-normal', 'fc-font-large', 'fc-font-xlarge');
+    html.classList.add(`fc-font-${settings.fontSize}`);
+    saveAppSettings(settings);
+  }, [settings]);
+
+  // Persist public & pro favorites/recents/personal meds
+  useEffect(() => savePublicFavorites(publicFavorites), [publicFavorites]);
+  useEffect(() => savePublicRecents(publicRecents), [publicRecents]);
+  useEffect(() => savePersonalMeds(personalMeds), [personalMeds]);
+  useEffect(() => saveProFavorites(proFavorites), [proFavorites]);
+  useEffect(() => saveProRecents(proRecents), [proRecents]);
+
+  const handleFinishLaunch = useCallback(() => {
+    setIsLaunching(false);
+  }, []);
+
+  const navigateToTab = useCallback((nextTab: string) => {
+    setActiveTabState((currentTab) => {
+      if (nextTab === currentTab) return currentTab;
+      setTabHistory((prev) => [...prev.slice(-19), currentTab]);
+      try {
+        window.history.pushState({ farmaclickTab: nextTab }, '');
+      } catch {
+        // ignore in restricted iframe
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return nextTab;
+    });
+  }, []);
 
   const handleSwipeBack = useCallback(() => {
     setTabHistory((prev) => {
@@ -189,25 +215,22 @@ export default function App() {
     });
   }, []);
 
-  // Sync browser/hardware back gesture (popstate) with modal interceptors & tab history
   useEffect(() => {
     const handlePopState = () => {
-      if (triggerActiveBackInterceptor()) {
-        return;
-      }
+      if (triggerActiveBackInterceptor()) return;
       handleSwipeBack();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [handleSwipeBack]);
 
+  // Load saved professional user session if present
   useEffect(() => {
     const savedUser = localStorage.getItem('farmaclick_user');
     if (savedUser) {
       try {
         const parsed: UserProfile = JSON.parse(savedUser);
         setUserProfile(parsed);
-        // Ensure existing logged-in user is stored across LocalStorage, IndexedDB, and Backend
         if (parsed && parsed.name) {
           upsertSavedAccountLocal(parsed);
           fetch('/api/auth/register', {
@@ -223,20 +246,17 @@ export default function App() {
     loadAllSavedAccounts().catch(() => {});
   }, []);
 
-  // Load saved prescriptions from IndexedDB + Backend + LocalStorage on mount and whenever user logs in
   useEffect(() => {
     let mounted = true;
     loadAllSavedPrescriptions().then((loaded) => {
-      if (mounted) {
-        setSavedPrescriptions(loaded);
-      }
+      if (mounted) setSavedPrescriptions(loaded);
     });
     return () => {
       mounted = false;
     };
   }, [userProfile?.id, userProfile?.email, userProfile?.name]);
 
-  // Load the complete active ANVISA database (8,619 unique products / 85,497 active presentations from dados.anvisa.gov.br)
+  // Load full ANVISA catalog
   useEffect(() => {
     let mounted = true;
     async function loadOfficialAnvisaCatalog() {
@@ -278,61 +298,147 @@ export default function App() {
     }
   }, [interventions]);
 
-  // Filter saved prescriptions and interventions strictly for the currently logged-in user account
-  // In Demo Mode, never expose real patient data from any user
+  // Free switch to Public Mode (from first choice or from Professional Mode)
+  const enterModeDirectly = (nextMode: AppMode) => {
+    setSettings((prev) => ({ ...prev, mode: nextMode }));
+    setSelectedPublicMed(null);
+    setPublicInitialProblemId(null);
+    setProMoreSubView('hub');
+    setShowProLoginScreen(false);
+    setTabHistory([]);
+    setActiveTabState('inicio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSwitchToPublic = () => {
+    setIsSettingsOpen(false);
+    enterModeDirectly('public');
+  };
+
+  // Gated entry into Professional Mode — ALWAYS requires ProfessionalGateModal confirmation
+  const handleRequestProfessionalMode = () => {
+    setIsSettingsOpen(false);
+    setIsProGateOpen(true);
+  };
+
+  const handleConfirmProfessionalGate = (verification: ProfessionalVerification) => {
+    setProVerification(verification);
+    saveProfessionalVerification(verification);
+    setIsProGateOpen(false);
+    enterModeDirectly('professional');
+  };
+
+  const handleChangeTheme = (theme: ThemeMode) => {
+    setSettings((prev) => ({ ...prev, theme }));
+  };
+
+  const handleChangeFontSize = (fontSize: FontSizeMode) => {
+    setSettings((prev) => ({ ...prev, fontSize }));
+  };
+
+  const handleToggleNotifications = (notificationsEnabled: boolean) => {
+    setSettings((prev) => ({ ...prev, notificationsEnabled }));
+  };
+
+  // Public Mode Handlers
+  const handleTogglePublicFavorite = (medName: string) => {
+    setPublicFavorites((prev) => {
+      const exists = prev.some((x) => x.toLowerCase() === medName.toLowerCase());
+      return exists
+        ? prev.filter((x) => x.toLowerCase() !== medName.toLowerCase())
+        : [medName, ...prev];
+    });
+  };
+
+  const handleSelectPublicMedication = (med: Medication) => {
+    setPublicRecents((prev) =>
+      [
+        med.name,
+        ...prev.filter((x) => x.toLowerCase() !== med.name.toLowerCase()),
+      ].slice(0, 8)
+    );
+    setSelectedPublicMed(med);
+  };
+
+  const handleAddPublicPersonalMedFromMed = (med: Medication) => {
+    setPersonalMeds((prev) => {
+      if (prev.some((x) => x.medName.toLowerCase() === med.name.toLowerCase())) return prev;
+      return [
+        {
+          id: `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          medId: med.id,
+          medName: med.name,
+          activePrinciple: med.activePrinciple,
+          timePeriod: 'Manhã',
+          note: '',
+          addedAt: new Date().toISOString(),
+        },
+        ...prev,
+      ];
+    });
+  };
+
+  // Professional Mode Handlers
+  const handleToggleProFavorite = (medName: string) => {
+    setProFavorites((prev) => {
+      const exists = prev.some((x) => x.toLowerCase() === medName.toLowerCase());
+      return exists
+        ? prev.filter((x) => x.toLowerCase() !== medName.toLowerCase())
+        : [medName, ...prev];
+    });
+  };
+
+  const handleRecordProRecent = (medName: string) => {
+    setProRecents((prev) =>
+      [
+        medName,
+        ...prev.filter((x) => x.toLowerCase() !== medName.toLowerCase()),
+      ].slice(0, 12)
+    );
+  };
+
+  const handleOpenProMedication = (med: Medication) => {
+    handleRecordProRecent(med.name);
+    setProInitialSelectedMed(med);
+    navigateToTab('farmacos');
+  };
+
+  // Prescriptions & Interventions scoped to signed-in professional account (or local session if guest pro)
   const userPrescriptions = useMemo(() => {
-    if (!userProfile) return [];
-    if (isDemoMode) return [DEMO_PRESCRIPTION_EXAMPLE];
+    if (!userProfile) {
+      return savedPrescriptions.filter((p) => !p.ownerId && !p.ownerEmail);
+    }
     return savedPrescriptions.filter((p) => doesRecordBelongToUser(p, userProfile));
-  }, [savedPrescriptions, userProfile, isDemoMode]);
+  }, [savedPrescriptions, userProfile]);
 
   const userInterventions = useMemo(() => {
-    if (!userProfile || isDemoMode) return [];
+    if (!userProfile) {
+      return interventions.filter((i) => !i.ownerId && !i.ownerEmail);
+    }
     return interventions.filter((i) => doesRecordBelongToUser(i, userProfile));
-  }, [interventions, userProfile, isDemoMode]);
+  }, [interventions, userProfile]);
 
-  // Called when a user logs in or registers a brand-new account from SplashScreen (never merges with previous user)
   const handleLoginOrRegisterComplete = (authenticatedProfile: UserProfile) => {
     const cleanProfile: UserProfile = {
       ...authenticatedProfile,
-      id: authenticatedProfile.id || `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id:
+        authenticatedProfile.id ||
+        `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     };
-    setIsDemoMode(false);
     setUserProfile(cleanProfile);
-    setPrescriptionToLoadInInteractions(null);
-    setTabHistory([]);
-    setActiveTabState('inicio');
+    setShowProLoginScreen(false);
     saveActiveSessionLocal(cleanProfile);
     upsertSavedAccountLocal(cleanProfile);
   };
 
-  // Public Demo Mode: allows browsing ANVISA catalog and viewing a fictitious prescription analysis without account creation
-  const handleStartDemo = () => {
-    setIsDemoMode(true);
-    setUserProfile({
-      id: 'demo_visitor_session',
-      name: 'Visitante (Demonstração)',
-      email: 'demo@farmaclick.local',
-      profession: 'Demonstração Pública',
-      workplace: 'Ambiente de Demonstração',
-      registrationNumber: 'Isento (Modo Demonstração)',
-      avatarUrl: '',
-    });
-    setPrescriptionToLoadInInteractions(DEMO_PRESCRIPTION_EXAMPLE);
-    setTabHistory([]);
-    setActiveTabState('medicamentos');
-  };
-
-  // Called when the currently logged-in user edits their own profile in ProfileTab or Header
   const handleUpdateProfile = (profile: UserProfile) => {
-    if (isDemoMode) {
-      setUserProfile((prev) => ({ ...prev, ...profile }));
-      return;
-    }
     const merged: UserProfile = {
       ...userProfile,
       ...profile,
-      id: profile.id || userProfile?.id || `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id:
+        profile.id ||
+        userProfile?.id ||
+        `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     };
     setUserProfile(merged);
     saveActiveSessionLocal(merged);
@@ -345,33 +451,17 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    if (!isDemoMode && userProfile && userProfile.name) {
+    if (userProfile && userProfile.name) {
       upsertSavedAccountLocal(userProfile);
-      fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(userProfile),
-      }).catch(() => {});
     }
-    if (!isDemoMode) {
-      localStorage.removeItem('farmaclick_user');
-    }
-    setIsDemoMode(false);
+    localStorage.removeItem('farmaclick_user');
     setUserProfile(null);
     setPrescriptionToLoadInInteractions(null);
-    setTabHistory([]);
-    setActiveTabState('inicio');
   };
 
   const handleDeleteAccount = async () => {
     if (!userProfile) return;
-    if (isDemoMode) {
-      handleLogout();
-      return;
-    }
     const accountToDelete = { ...userProfile };
-
-    // Remove prescriptions belonging to this deleted account
     const prescriptionsToDelete = savedPrescriptions.filter((p) =>
       doesRecordBelongToUser(p, accountToDelete)
     );
@@ -381,50 +471,47 @@ export default function App() {
     setSavedPrescriptions((prev) =>
       prev.filter((p) => !doesRecordBelongToUser(p, accountToDelete))
     );
-
-    // Remove interventions belonging to this deleted account
     setInterventions((prev) =>
       prev.filter((i) => !doesRecordBelongToUser(i, accountToDelete))
     );
-
-    // Permanently delete account from LocalStorage, IndexedDB, and Server
     await deleteUserAccountCompletely(accountToDelete);
-
     setUserProfile(null);
     setPrescriptionToLoadInInteractions(null);
-    setTabHistory([]);
-    setActiveTabState('inicio');
   };
 
   const handleAddIntervention = (log: InterventionLog) => {
-    if (isDemoMode) return;
     const enrichedLog: InterventionLog = {
       ...log,
       ownerId: userProfile?.id,
       ownerEmail: userProfile?.email,
     };
-    setInterventions(prev => [enrichedLog, ...prev]);
+    setInterventions((prev) => [enrichedLog, ...prev]);
   };
 
   const handleDeleteIntervention = (id: string) => {
-    if (isDemoMode) return;
-    setInterventions(prev => prev.filter(item => item.id !== id));
+    setInterventions((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const handleUpdateInterventionStatus = (id: string, newStatus: 'Aceita' | 'Pendente' | 'Rejeitada') => {
-    if (isDemoMode) return;
-    setInterventions(prev => prev.map(item => item.id === id ? { ...item, status: newStatus } : item));
+  const handleUpdateInterventionStatus = (
+    id: string,
+    newStatus: 'Aceita' | 'Pendente' | 'Rejeitada'
+  ) => {
+    setInterventions((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+    );
   };
 
   const handleSavePrescription = (prescription: SavedPrescription) => {
-    if (isDemoMode) return;
     const enrichedPrescription: SavedPrescription = {
       ...prescription,
       ownerId: userProfile?.id,
       ownerEmail: userProfile?.email,
     };
     setSavedPrescriptions((prev) => {
-      const next = [enrichedPrescription, ...prev.filter((p) => p.id !== enrichedPrescription.id)];
+      const next = [
+        enrichedPrescription,
+        ...prev.filter((p) => p.id !== enrichedPrescription.id),
+      ];
       persistNewPrescription(enrichedPrescription, prev).catch((err) =>
         console.error('Erro ao persistir receita:', err)
       );
@@ -433,7 +520,6 @@ export default function App() {
   };
 
   const handleDeletePrescription = (id: string) => {
-    if (isDemoMode) return;
     setSavedPrescriptions((prev) => {
       const next = prev.filter((item) => item.id !== id);
       removeSavedPrescription(id, prev).catch((err) =>
@@ -445,155 +531,294 @@ export default function App() {
 
   const handleOpenPrescriptionInInteractions = (prescription: SavedPrescription) => {
     setPrescriptionToLoadInInteractions(prescription);
+    setProInteractionsInitialView('ocr');
     navigateToTab('interacoes');
   };
 
   const handleAddMedication = (newMed: Medication) => {
-    setMedications(prev => [newMed, ...prev]);
+    setMedications((prev) => [newMed, ...prev]);
   };
 
-  if (!userProfile) {
+  // 1) ALWAYS SHOW SHORT LAUNCH SPLASH ON APP OPEN
+  if (isLaunching) {
+    return <LaunchSplashScreen onFinish={handleFinishLaunch} />;
+  }
+
+  // 2) FIRST TIME ONLY: SHOW MODE SELECTION SCREEN
+  if (!settings.mode) {
     return (
-      <SplashScreen
-        onComplete={handleLoginOrRegisterComplete}
-        onStartDemo={handleStartDemo}
-      />
+      <>
+        <ModeSelectionScreen
+          onSelectPublic={handleSwitchToPublic}
+          onRequestProfessional={handleRequestProfessionalMode}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+        />
+        <SettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          settings={settings}
+          onSwitchToPublic={handleSwitchToPublic}
+          onRequestProfessionalMode={handleRequestProfessionalMode}
+          onChangeTheme={handleChangeTheme}
+          onChangeFontSize={handleChangeFontSize}
+          onToggleNotifications={handleToggleNotifications}
+        />
+        <ProfessionalGateModal
+          isOpen={isProGateOpen}
+          onCancel={() => setIsProGateOpen(false)}
+          onConfirm={handleConfirmProfessionalGate}
+          initialVerification={proVerification}
+        />
+      </>
     );
   }
 
-  const pendingCount = userInterventions.filter(i => i.status === 'Pendente').length;
+  // Optional Professional Login/Register Screen (only when requested from Pro Account)
+  if (settings.mode === 'professional' && showProLoginScreen) {
+    return (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setShowProLoginScreen(false)}
+          className="fixed top-4 right-4 z-50 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-100"
+        >
+          Continuar sem login
+        </button>
+        <SplashScreen
+          onComplete={handleLoginOrRegisterComplete}
+          onStartDemo={() => setShowProLoginScreen(false)}
+        />
+      </div>
+    );
+  }
+
+  const mode = settings.mode;
+  const labels = mode === 'public' ? PUBLIC_TAB_LABELS : PRO_TAB_LABELS;
+  const pendingCount = userInterventions.filter((i) => i.status === 'Pendente').length;
   const previousTabId =
     tabHistory.length > 0
       ? tabHistory[tabHistory.length - 1]
       : activeTab !== 'inicio'
         ? 'inicio'
         : null;
-  const canGoBackScreen = Boolean(previousTabId);
-  const previousScreenLabel = previousTabId ? TAB_LABELS[previousTabId] || 'Tela Anterior' : undefined;
 
   return (
     <SwipeBackContainer
-      canGoBack={canGoBackScreen}
-      previousLabel={previousScreenLabel}
+      canGoBack={Boolean(previousTabId)}
+      previousLabel={previousTabId ? labels[previousTabId] || 'Voltar' : undefined}
       onSwipeBack={handleSwipeBack}
     >
-      <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-sky-500 selection:text-white pb-24">
-        {isDemoMode && (
-          <div className="bg-sky-900 text-white px-4 py-2 text-xs border-b border-sky-800">
-            <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span className="font-semibold">Modo Demonstração Pública:</span>
-                <span className="text-sky-100">
-                  Consulte o catálogo ANVISA ou veja um exemplo fictício de análise de prescrição (sem dados reais de pacientes).
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigateToTab('medicamentos')}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    activeTab === 'medicamentos'
-                      ? 'bg-white text-sky-900'
-                      : 'bg-sky-800 text-sky-100 hover:bg-sky-700'
-                  }`}
-                >
-                  Catálogo ANVISA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrescriptionToLoadInInteractions(DEMO_PRESCRIPTION_EXAMPLE);
-                    navigateToTab('interacoes');
-                  }}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    activeTab === 'interacoes'
-                      ? 'bg-white text-sky-900'
-                      : 'bg-sky-800 text-sky-100 hover:bg-sky-700'
-                  }`}
-                >
-                  Ver Exemplo de Análise
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-amber-300 transition"
-                >
-                  Criar Conta / Entrar
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
         <Header
+          mode={mode}
+          theme={settings.theme}
+          onToggleTheme={() =>
+            handleChangeTheme(settings.theme === 'dark' ? 'light' : 'dark')
+          }
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onGoHome={() => {
+            setProMoreSubView('hub');
+            navigateToTab('inicio');
+          }}
           userProfile={userProfile}
-          onUpdateProfile={handleUpdateProfile}
-          onLogout={handleLogout}
-          onDeleteAccount={handleDeleteAccount}
-          activeTab={activeTab}
-          setActiveTab={navigateToTab}
+          onOpenAccount={
+            mode === 'professional'
+              ? () => {
+                  setProMoreSubView('conta');
+                  navigateToTab('mais');
+                }
+              : undefined
+          }
         />
 
-        <main className="mx-auto max-w-7xl px-4 pt-3.5 pb-6">
-          {activeTab === 'inicio' && (
-            <HomeTab
-              setActiveTab={navigateToTab}
-              medications={medications}
-              interventions={userInterventions}
-              savedPrescriptionsCount={userPrescriptions.length}
-              userProfile={userProfile}
-            />
+        {/* Generous bottom padding (pb-28) guarantees zero overlap with fixed BottomNav even at Extra Grande font size */}
+        <main className="mx-auto max-w-6xl px-4 pt-5 pb-28">
+          {/* ==================== MODO PÚBLICO COMUM (PACIENTE) ==================== */}
+          {mode === 'public' && (
+            <>
+              {activeTab === 'inicio' && (
+                <PublicHomeTab
+                  medications={medications}
+                  favorites={publicFavorites}
+                  recents={publicRecents}
+                  onSelectMedication={handleSelectPublicMedication}
+                  onSelectProblemShortcut={(problemId) => {
+                    setPublicInitialProblemId(problemId);
+                    navigateToTab('remedios');
+                  }}
+                  onNavigateTab={navigateToTab}
+                />
+              )}
+
+              {activeTab === 'remedios' && (
+                <PublicMedicationsTab
+                  medications={medications}
+                  favorites={publicFavorites}
+                  onToggleFavorite={handleTogglePublicFavorite}
+                  onSelectMedication={handleSelectPublicMedication}
+                  initialProblemId={publicInitialProblemId}
+                  onClearInitialProblem={() => setPublicInitialProblemId(null)}
+                />
+              )}
+
+              {activeTab === 'interacoes' && (
+                <PublicInteractionsTab medications={medications} />
+              )}
+
+              {activeTab === 'meus-remedios' && (
+                <PublicMyMedsTab
+                  medications={medications}
+                  favorites={publicFavorites}
+                  personalMeds={personalMeds}
+                  onToggleFavorite={handleTogglePublicFavorite}
+                  onAddPersonalMed={(item) => setPersonalMeds((prev) => [item, ...prev])}
+                  onRemovePersonalMed={(id) =>
+                    setPersonalMeds((prev) => prev.filter((x) => x.id !== id))
+                  }
+                  onSelectMedication={handleSelectPublicMedication}
+                />
+              )}
+
+              {activeTab === 'mais' && (
+                <PublicMoreTab onOpenSettings={() => setIsSettingsOpen(true)} />
+              )}
+
+              <PublicMedicationDetailModal
+                medication={selectedPublicMed}
+                onClose={() => setSelectedPublicMed(null)}
+                isFavorite={
+                  Boolean(selectedPublicMed) &&
+                  publicFavorites.some(
+                    (f) => f.toLowerCase() === selectedPublicMed!.name.toLowerCase()
+                  )
+                }
+                onToggleFavorite={handleTogglePublicFavorite}
+                isInMyMeds={
+                  Boolean(selectedPublicMed) &&
+                  personalMeds.some(
+                    (m) => m.medName.toLowerCase() === selectedPublicMed!.name.toLowerCase()
+                  )
+                }
+                onAddToMyMeds={handleAddPublicPersonalMedFromMed}
+              />
+            </>
           )}
-          {activeTab === 'medicamentos' && (
-            <MedicationsTab
-              medications={medications}
-              onAddMedication={handleAddMedication}
-              isCatalogLoaded={isCatalogLoaded}
-            />
-          )}
-          {activeTab === 'interacoes' && (
-            <InteractionsTab
-              medications={medications}
-              onSaveIntervention={handleAddIntervention}
-              onSavePrescription={handleSavePrescription}
-              onViewPrescriptions={() => navigateToTab('receitas')}
-              userProfile={userProfile}
-              initialPrescription={prescriptionToLoadInInteractions}
-              onClearInitialPrescription={() => setPrescriptionToLoadInInteractions(null)}
-            />
-          )}
-          {activeTab === 'receitas' && (
-            <PrescriptionsTab
-              prescriptions={userPrescriptions}
-              onDeletePrescription={handleDeletePrescription}
-              onOpenInInteractions={handleOpenPrescriptionInInteractions}
-              onGoToNewPrescription={() => navigateToTab('interacoes')}
-            />
-          )}
-          {activeTab === 'intervencoes' && (
-            <InterventionsTab
-              interventions={userInterventions}
-              onAddIntervention={handleAddIntervention}
-              onDeleteIntervention={handleDeleteIntervention}
-              onUpdateStatus={handleUpdateInterventionStatus}
-              userProfile={userProfile}
-            />
-          )}
-          {activeTab === 'perfil' && (
-            <ProfileTab
-              userProfile={userProfile}
-              onUpdateProfile={handleUpdateProfile}
-              onLogout={handleLogout}
-              onDeleteAccount={handleDeleteAccount}
-            />
+
+          {/* ==================== MODO PROFISSIONAL DE SAÚDE ==================== */}
+          {mode === 'professional' && (
+            <>
+              {activeTab === 'inicio' && (
+                <ProHomeTab
+                  medications={medications}
+                  favorites={proFavorites}
+                  recents={proRecents}
+                  savedPrescriptionsCount={userPrescriptions.length}
+                  pendingInterventionsCount={pendingCount}
+                  onSelectMedication={handleOpenProMedication}
+                  onNavigateTab={navigateToTab}
+                  onOpenInteractionsOcr={() => {
+                    setProInteractionsInitialView('ocr');
+                    navigateToTab('interacoes');
+                  }}
+                  onOpenMoreSubView={(sub) => {
+                    setProMoreSubView(sub);
+                    navigateToTab('mais');
+                  }}
+                />
+              )}
+
+              {activeTab === 'farmacos' && (
+                <MedicationsTab
+                  medications={medications}
+                  onAddMedication={handleAddMedication}
+                  isCatalogLoaded={isCatalogLoaded}
+                  favorites={proFavorites}
+                  onToggleFavorite={handleToggleProFavorite}
+                  onRecordRecent={handleRecordProRecent}
+                  initialSelectedMed={proInitialSelectedMed}
+                  onClearInitialSelectedMed={() => setProInitialSelectedMed(null)}
+                />
+              )}
+
+              {activeTab === 'interacoes' && (
+                <ProInteractionsHub
+                  medications={medications}
+                  onSaveIntervention={handleAddIntervention}
+                  onSavePrescription={handleSavePrescription}
+                  onViewPrescriptions={() => {
+                    setProMoreSubView('receitas');
+                    navigateToTab('mais');
+                  }}
+                  userProfile={userProfile || undefined}
+                  initialPrescription={prescriptionToLoadInInteractions}
+                  onClearInitialPrescription={() => setPrescriptionToLoadInInteractions(null)}
+                  initialView={proInteractionsInitialView}
+                  onClearInitialView={() => setProInteractionsInitialView(undefined)}
+                />
+              )}
+
+              {activeTab === 'controlados' && <ProControlledTab />}
+
+              {activeTab === 'mais' && (
+                <ProMoreTab
+                  subView={proMoreSubView}
+                  setSubView={setProMoreSubView}
+                  medications={medications}
+                  favorites={proFavorites}
+                  recents={proRecents}
+                  onSelectMedication={handleOpenProMedication}
+                  prescriptions={userPrescriptions}
+                  onDeletePrescription={handleDeletePrescription}
+                  onOpenPrescriptionInInteractions={handleOpenPrescriptionInInteractions}
+                  onGoToNewPrescription={() => {
+                    setProInteractionsInitialView('ocr');
+                    navigateToTab('interacoes');
+                  }}
+                  interventions={userInterventions}
+                  onAddIntervention={handleAddIntervention}
+                  onDeleteIntervention={handleDeleteIntervention}
+                  onUpdateInterventionStatus={handleUpdateInterventionStatus}
+                  userProfile={userProfile}
+                  onUpdateProfile={handleUpdateProfile}
+                  onLogout={handleLogout}
+                  onDeleteAccount={handleDeleteAccount}
+                  onOpenLoginScreen={() => setShowProLoginScreen(true)}
+                  onOpenSettings={() => setIsSettingsOpen(true)}
+                  onSwitchToPublic={handleSwitchToPublic}
+                />
+              )}
+            </>
           )}
         </main>
 
         <BottomNav
+          mode={mode}
           activeTab={activeTab}
-          setActiveTab={navigateToTab}
-          pendingInterventionsCount={pendingCount}
-          savedPrescriptionsCount={userPrescriptions.length}
+          setActiveTab={(tab) => {
+            if (tab === 'mais' && mode === 'professional' && activeTab === 'mais') {
+              setProMoreSubView('hub');
+            }
+            navigateToTab(tab);
+          }}
+          badgeCount={pendingCount}
+        />
+
+        <SettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          settings={settings}
+          onSwitchToPublic={handleSwitchToPublic}
+          onRequestProfessionalMode={handleRequestProfessionalMode}
+          onChangeTheme={handleChangeTheme}
+          onChangeFontSize={handleChangeFontSize}
+          onToggleNotifications={handleToggleNotifications}
+        />
+
+        <ProfessionalGateModal
+          isOpen={isProGateOpen}
+          onCancel={() => setIsProGateOpen(false)}
+          onConfirm={handleConfirmProfessionalGate}
+          initialVerification={proVerification}
         />
       </div>
     </SwipeBackContainer>

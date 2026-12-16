@@ -1,0 +1,310 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Search,
+  Heart,
+  Clock,
+  ArrowLeftRight,
+  ChevronRight,
+  Activity,
+  Droplets,
+  HeartPulse,
+  Thermometer,
+  Shield,
+  Brain,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import { Medication } from '../../data/medications';
+import { PATIENT_PROBLEM_SHORTCUTS } from '../../data/patientGuidance';
+
+interface PublicHomeTabProps {
+  medications: Medication[];
+  favorites: string[];
+  recents: string[];
+  onSelectMedication: (med: Medication) => void;
+  onSelectProblemShortcut: (problemId: string) => void;
+  onNavigateTab: (tab: string) => void;
+}
+
+const SHORTCUT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  pressao: Activity,
+  diabetes: Droplets,
+  coracao: HeartPulse,
+  dor: Thermometer,
+  colesterol: Shield,
+  ansiedade: Brain,
+  estomago: Stethoscope,
+};
+
+export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
+  medications,
+  favorites,
+  recents,
+  onSelectMedication,
+  onSelectProblemShortcut,
+  onNavigateTab,
+}) => {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const quickResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return medications
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.activePrinciple && m.activePrinciple.toLowerCase().includes(q)) ||
+          m.brandNames.some((b) => b.toLowerCase().includes(q)) ||
+          m.indication.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [medications, searchQuery]);
+
+  const favoriteMeds = useMemo(() => {
+    const list: Medication[] = [];
+    for (const name of favorites) {
+      const found = medications.find((m) => m.name.toLowerCase() === name.toLowerCase());
+      if (found) list.push(found);
+      if (list.length >= 4) break;
+    }
+    return list;
+  }, [medications, favorites]);
+
+  const recentMeds = useMemo(() => {
+    const list: Medication[] = [];
+    for (const name of recents) {
+      const found = medications.find((m) => m.name.toLowerCase() === name.toLowerCase());
+      if (found) list.push(found);
+      if (list.length >= 4) break;
+    }
+    if (list.length > 0) return list;
+    // Helpful default suggestions on first visit
+    const defaultNames = ['Dipirona', 'Losartana', 'Omeprazol', 'Metformina'];
+    for (const dn of defaultNames) {
+      const found = medications.find((m) =>
+        m.name.toLowerCase().includes(dn.toLowerCase())
+      );
+      if (found && !list.some((x) => x.id === found.id)) list.push(found);
+    }
+    return list;
+  }, [medications, recents]);
+
+  return (
+    <div className="space-y-6 pb-8 max-w-5xl mx-auto">
+      {/* Large Rounded Search Bar */}
+      <section className="space-y-3">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
+          Qual remédio você quer entender?
+        </h1>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar remédio (ex: Losartana, Dipirona)..."
+            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-11 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Limpar busca"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Live Search Results */}
+        {searchQuery.trim().length > 0 && (
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+            {quickResults.length > 0 ? (
+              quickResults.map((med) => (
+                <button
+                  key={med.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectMedication(med);
+                    setSearchQuery('');
+                  }}
+                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition min-h-[56px]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white break-words">
+                      {med.name}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                      {med.activePrinciple || med.therapeuticClass}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              ))
+            ) : (
+              <div className="p-5 text-center space-y-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Não encontramos "{searchQuery}" na busca rápida.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('remedios')}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                >
+                  Ver lista completa de remédios
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Atalhos por problema */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            Atalhos por problema
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('remedios')}
+            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+          >
+            Ver todos
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          {PATIENT_PROBLEM_SHORTCUTS.map((item) => {
+            const Icon = SHORTCUT_ICONS[item.id] || Activity;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectProblemShortcut(item.id)}
+                className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 text-left shadow-xs hover:border-blue-500 dark:hover:border-blue-500 transition flex flex-col justify-between gap-3 min-h-[112px]"
+              >
+                <div
+                  className={`w-10 h-10 rounded-xl border flex items-center justify-center ${item.accentBg} ${item.accentText}`}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition leading-snug break-words">
+                    {item.label}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug break-words">
+                    {item.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Quick Interaction Check Banner */}
+      <button
+        type="button"
+        onClick={() => onNavigateTab('interacoes')}
+        className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 transition flex items-center justify-between gap-4 text-left"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <ArrowLeftRight className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-base font-bold text-slate-900 dark:text-white">
+              Posso misturar dois remédios?
+            </p>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              Veja na hora com semáforo simples: Pode, Cuidado ou Evite.
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+      </button>
+
+      {/* Favoritos & Recentes */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Favoritos */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Heart className="w-4 h-4 text-rose-500" />
+              <span>Favoritos</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('meus-remedios')}
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Gerenciar
+            </button>
+          </div>
+
+          {favoriteMeds.length > 0 ? (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-xs overflow-hidden">
+              {favoriteMeds.map((med) => (
+                <button
+                  key={med.id}
+                  type="button"
+                  onClick={() => onSelectMedication(med)}
+                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[60px]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                      {med.name}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {med.activePrinciple || med.therapeuticClass}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 text-center shadow-xs">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Toque no coração de um remédio para salvá-lo aqui.
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* Recentes */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>{recents.length > 0 ? 'Vistos recentemente' : 'Mais consultados'}</span>
+            </h2>
+          </div>
+
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-xs overflow-hidden">
+            {recentMeds.map((med) => (
+              <button
+                key={med.id}
+                type="button"
+                onClick={() => onSelectMedication(med)}
+                className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[60px]"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                    {med.name}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {med.activePrinciple || med.therapeuticClass}
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

@@ -1,1 +1,90 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Accessible root typography scaling driven by Configurações -> Tamanho da letra */
+html.fc-font-normal {
+  font-size: 16px;
+}
+
+html.fc-font-large {
+  font-size: 17.5px;
+}
+
+html.fc-font-xlarge {
+  font-size: 19px;
+}
+
+/* Prevent accidental double-tap zoom and unexpected text auto-scaling on mobile */
+html,
+body {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Smooth theme surface transitions without breaking layout */
+body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Prevent iOS Safari / mobile WebViews from auto-zooming when focusing text fields (requires >= 16px) */
+@media screen and (max-width: 1024px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+/* Clean horizontal pill scroller utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Safe area helper for fixed mobile bottom navigation */
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+/* Scoped dark-theme harmonization for preserved legacy clinical sub-modules */
+.dark .fc-legacy-surface .bg-white {
+  background-color: rgb(15 23 42);
+}
+.dark .fc-legacy-surface .bg-slate-50 {
+  background-color: rgb(30 41 59);
+}
+.dark .fc-legacy-surface .bg-slate-100 {
+  background-color: rgb(30 41 59);
+}
+.dark .fc-legacy-surface .text-slate-900 {
+  color: rgb(248 250 252);
+}
+.dark .fc-legacy-surface .text-slate-800 {
+  color: rgb(226 232 240);
+}
+.dark .fc-legacy-surface .text-slate-700 {
+  color: rgb(203 213 225);
+}
+.dark .fc-legacy-surface .text-slate-600 {
+  color: rgb(148 163 184);
+}
+.dark .fc-legacy-surface .border-slate-200,
+.dark .fc-legacy-surface .border-slate-200\/80,
+.dark .fc-legacy-surface .border-slate-300,
+.dark .fc-legacy-surface .border-slate-100 {
+  border-color: rgb(51 65 85);
+}
+.dark .fc-legacy-surface .divide-slate-100 > :not(:last-child),
+.dark .fc-legacy-surface .divide-slate-200 > :not(:last-child) {
+  border-color: rgb(30 41 59);
+}
+.dark .fc-legacy-surface input,
+.dark .fc-legacy-surface select,
+.dark .fc-legacy-surface textarea {
+  background-color: rgb(15 23 42);
+  color: rgb(248 250 252);
+  border-color: rgb(51 65 85);
+}

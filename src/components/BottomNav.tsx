@@ -1,61 +1,88 @@
 import React from 'react';
-import { Home, Pill, Stethoscope, ClipboardList, FileText, User } from 'lucide-react';
+import {
+  Home,
+  Pill,
+  ArrowLeftRight,
+  Heart,
+  LayoutGrid,
+  ShieldCheck,
+} from 'lucide-react';
+import { AppMode } from '../utils/appPreferences';
 
 interface BottomNavProps {
+  mode: AppMode;
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  pendingInterventionsCount?: number;
-  savedPrescriptionsCount?: number;
+  badgeCount?: number;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
+  mode,
   activeTab,
   setActiveTab,
-  pendingInterventionsCount = 0,
-  savedPrescriptionsCount = 0
+  badgeCount = 0,
 }) => {
-  const tabs = [
+  const publicTabs = [
     { id: 'inicio', label: 'Início', icon: Home },
-    { id: 'medicamentos', label: 'Medicamentos', icon: Pill },
-    { id: 'interacoes', label: 'Interações', icon: Stethoscope },
-    { id: 'receitas', label: 'Receitas', icon: ClipboardList, badge: savedPrescriptionsCount },
-    { id: 'intervencoes', label: 'Intervenções', icon: FileText, badge: pendingInterventionsCount },
-    { id: 'perfil', label: 'Perfil', icon: User },
+    { id: 'remedios', label: 'Remédios', icon: Pill },
+    { id: 'interacoes', label: 'Interações', icon: ArrowLeftRight },
+    { id: 'meus-remedios', label: 'Meus remédios', icon: Heart },
+    { id: 'mais', label: 'Mais', icon: LayoutGrid },
   ];
+
+  const proTabs = [
+    { id: 'inicio', label: 'Início', icon: Home },
+    { id: 'farmacos', label: 'Fármacos', icon: Pill },
+    { id: 'interacoes', label: 'Interações', icon: ArrowLeftRight },
+    { id: 'controlados', label: 'Controlados', icon: ShieldCheck },
+    { id: 'mais', label: 'Mais', icon: LayoutGrid },
+  ];
+
+  const tabs = mode === 'public' ? publicTabs : proTabs;
 
   return (
     <nav
-      aria-label="Navegação Principal"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur"
+      aria-label="Navegação principal"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pb-safe"
     >
-      <div className="mx-auto flex max-w-xl items-center justify-around py-2 px-1">
+      <div className="mx-auto grid max-w-6xl grid-cols-5 items-stretch">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
+          const showBadge = tab.id === 'mais' && badgeCount > 0 && mode === 'professional';
 
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center py-1 px-2 sm:px-3 rounded-lg transition-colors ${
+              className={`relative flex flex-col items-center justify-center py-2 px-1 min-h-[64px] transition-colors ${
                 isActive
-                  ? 'text-blue-600 font-semibold'
-                  : 'text-slate-400 hover:text-slate-600 font-medium'
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              <div className="relative">
-                <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25] text-blue-600' : 'stroke-[1.75] text-slate-400'}`} />
-                {!!tab.badge && tab.badge > 0 && (
-                  <span
-                    className={`absolute -top-1 -right-2.5 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full text-[9px] font-semibold text-white ${
-                      tab.id === 'receitas' ? 'bg-blue-600' : 'bg-rose-600'
-                    }`}
-                  >
-                    {tab.badge}
+              {isActive && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-blue-600 dark:bg-blue-400" />
+              )}
+              <div className="relative flex items-center justify-center shrink-0">
+                <Icon
+                  className="w-5 h-5"
+                  strokeWidth={isActive ? 2.3 : 1.85}
+                />
+                {showBadge && (
+                  <span className="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">
+                    {badgeCount > 9 ? '9+' : badgeCount}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] sm:text-[11px] mt-1 tracking-tight">{tab.label}</span>
+              <span
+                className={`mt-1 text-[10px] sm:text-[11px] leading-[1.15] text-center whitespace-normal break-words max-w-full ${
+                  isActive ? 'font-semibold' : 'font-medium'
+                }`}
+              >
+                {tab.label}
+              </span>
             </button>
           );
         })}

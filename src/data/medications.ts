@@ -10,7 +10,7 @@ export interface Medication {
   brandNames: string[];
   category: 'Referência' | 'Genérico' | 'Similar';
   regulatoryCategoryRaw?: string;
-  tarja: 'Preta' | 'Vermelha (Retém Receita)' | 'Vermelha' | 'Livre';
+  tarja: 'Preta' | 'Vermelha (Retém Receita)' | 'Vermelha' | 'Livre' | 'Indefinida';
   therapeuticClass: string;
   indication: string;
   mechanism: string;
@@ -293,18 +293,25 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
       combined
     );
 
-  const isOTC =
-    (/VENDA LIVRE/i.test(rawTarja) ||
-      /FITOTERAPICO|DINAMIZADO|ANTIACIDO|ANTIFLATULENTO|VITAMINA|SUPLEMENTO|REIDRATANTE ORAL|ANALGESICOS NAO NARCOTICOS|SIMETICONA|DIPIRONA|PARACETAMOL|IBUPROFENO|LORATADINA|DESLORATADINA|CETIRIZINA|FEXOFENADINA|HIDROXIDO DE ALUMINIO|HIDROXIDO DE MAGNESIO|CARBONATO DE CALCIO|ASCORBICO|COLECALCIFEROL|ESCOPOLAMINA|ORFENADRINA|CAFEINA|ISOMETEPTENO|BISACODIL|LACTULOSE|SENE/i.test(
-        combined
-      )) &&
+  const isKnownPrescriptionOnly =
+    /LOSARTANA|VALSARTANA|CANDESARTANA|TELMISARTANA|OLMESARTANA|ENALAPRIL|CAPTOPRIL|RAMIPRIL|LISINOPRIL|ANLODIPINO|ATENOLOL|PROPRANOLOL|CARVEDILOL|BISOPROLOL|METOPROLOL|HIDROCLOROTIAZIDA|CLORTALIDONA|FUROSEMIDA|ESPIRONOLACTONA|OMEPRAZOL|PANTOPRAZOL|ESOMEPRAZOL|LANSOPRAZOL|RABEPRAZOL|METFORMINA|GLIBENCLAMIDA|GLICLAZIDA|GLIMEPIRIDA|DAPAGLIFLOZINA|EMPAGLIFLOZINA|INSULINA|SINVASTATINA|ATORVASTATINA|ROSUVASTATINA|EZETIMIBA|FENOFIBRATO|CIPROFIBRATO|LEVOTIROXINA|VARFARINA|RIVAROXABANA|APIXABANA|DABIGATRANA|ENOXAPARINA|CLOPIDOGREL|AMIODARONA|DIGOXINA|PREDNISONA|PREDNISOLONA|DEXAMETASONA|BETAMETASONA|HIDROCORTISONA|DICLOFENACO|NIMESULIDA|MELOXICAM|PIROXICAM|CETOPROFENO|NAPROXENO|SALBUTAMOL|BUDESONIDA|FORMOTEROL|ANTINEOPLASIC|IMUNOSSUPRESSOR|ANTI-?HIPERTENSIV|HIPOGLICEMIANTE|ANTICOAGULANTE|ANTILIPEMIC|CORTICOSTEROIDE|INIBIDORES DA BOMBA DE PROTONS/i.test(
+      combined
+    );
+
+  const isExplicitOtcFromRaw = /SEM TARJA|VENDA LIVRE/i.test(rawTarja);
+  const isKnownOtc =
+    /SIMETICONA|DIPIRONA|PARACETAMOL|LORATADINA|DESLORATADINA|CETIRIZINA|FEXOFENADINA|HIDROXIDO DE ALUMINIO|HIDROXIDO DE MAGNESIO|CARBONATO DE CALCIO|ACIDO ASCORBICO|COLECALCIFEROL|ESCOPOLAMINA|BISACODIL|LACTULOSE|REIDRATANTE ORAL/i.test(
+      combined
+    ) &&
     !isListaA &&
     !isListaB &&
     !isListaC &&
     !isAntimicrobial;
 
-  let tarja: Medication['tarja'] = 'Vermelha';
-  let retentionRule = 'Venda sob prescrição médica (Tarja Vermelha)';
+  const isRawTarjaMissing = !rawTarja || /^\(\*\)$/.test(rawTarja.trim());
+
+  let tarja: Medication['tarja'] = 'Indefinida';
+  let retentionRule = 'Confira a bula oficial ANVISA e a embalagem para confirmar a exigência de receita.';
   let isPsychotropic = false;
 
   if (isListaA || /TARJA PRETA/i.test(rawTarja)) {
@@ -318,18 +325,38 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
     isPsychotropic = true;
     retentionRule =
       'Portaria 344/98 (Lista B): Exige Notificação de Receita "B" (Azul) com retenção obrigatória - Validade 30 dias';
-  } else if (isListaC || /SOB RESTRI/i.test(rawTarja)) {
+  } else if (isListaC) {
     tarja = 'Vermelha (Retém Receita)';
-    isPsychotropic = true;
+    isPsychotropic = false;
     retentionRule =
       'Portaria 344/98 (Lista C1/C2/C5): Receita de Controle Especial em 2 vias (1ª via retida na farmácia) - Validade 30 dias';
   } else if (isAntimicrobial) {
     tarja = 'Vermelha (Retém Receita)';
     retentionRule =
-      'RDC 20/2011 (ANVISA): Antimicrobiano - Receita em 2 vias com retenção da 1ª via (Validade 10 dias)';
-  } else if (isOTC) {
+      'RDC 471/2021 (ANVISA): Antimicrobiano - Receita em 2 vias com retenção da 2ª via (Validade 10 dias)';
+  } else if (/SOB RESTRI/i.test(rawTarja)) {
+    if (isKnownPrescriptionOnly) {
+      tarja = 'Vermelha';
+      retentionRule = 'Venda sob prescrição médica (confira restrição de uso hospitalar ou retenção na bula ANVISA)';
+    } else {
+      tarja = 'Vermelha (Retém Receita)';
+      retentionRule = 'Venda sob prescrição médica com restrição (confira retenção ou uso restrito na bula ANVISA)';
+    }
+  } else if (isExplicitOtcFromRaw) {
     tarja = 'Livre';
     retentionRule = 'MIP (Medicamento Isento de Prescrição) - Venda livre sem retenção de receita';
+  } else if (/TARJA VERMELHA/i.test(rawTarja)) {
+    tarja = 'Vermelha';
+    retentionRule = 'Venda sob prescrição médica (Tarja Vermelha)';
+  } else if (isRawTarjaMissing && isKnownPrescriptionOnly) {
+    tarja = 'Vermelha';
+    retentionRule = 'Venda sob prescrição médica (Tarja Vermelha)';
+  } else if (isRawTarjaMissing && isKnownOtc) {
+    tarja = 'Livre';
+    retentionRule = 'MIP (Medicamento Isento de Prescrição) - Venda livre sem retenção de receita';
+  } else {
+    tarja = 'Indefinida';
+    retentionRule = 'Tarja não confirmada na base resumida. Confira a bula oficial ANVISA e a embalagem.';
   }
 
   // Determine therapeutic profile, indication, mechanism, side effects, contraindications & symptoms
