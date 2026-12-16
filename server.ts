@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import Tesseract from 'tesseract.js';
 
 dotenv.config();
@@ -687,6 +687,19 @@ async function startServer() {
   // Increase JSON limit to 35MB to support high-res prescription photos and multi-page PDF files
   app.use(express.json({ limit: '35mb' }));
 
+  // Ensure oversized or malformed JSON payloads always return clean JSON errors
+  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({
+        error: 'O arquivo da prescrição é muito grande (máx. 25 MB). Tente tirar uma foto mais leve ou reduzir o PDF.'
+      });
+    }
+    if (err instanceof SyntaxError && 'body' in err) {
+      return res.status(400).json({ error: 'Formato de requisição inválido.' });
+    }
+    return next(err);
+  });
+
   // Initialize Gemini Client (Server-side only)
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY || '',
@@ -697,43 +710,156 @@ async function startServer() {
     },
   });
 
-  // Helper that cascades across valid active models (primary: gemini-4-hydrogen, fallback: gemini-3.5-flash-lite)
-  async function generateWithModelFallback(
-    contents: any,
+  // Helper: safely extract JSON object from model text output
+  function extractJsonString(raw: string): string {
+    const stripped = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+    const firstBrace = stripped.indexOf('{');
+    const lastBrace = stripped.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return stripped.slice(firstBrace, lastBrace + 1);
+    }
+    return stripped;
+  }
+
+  // Helper: sniff real MIME type from base64 magic bytes so iOS/Android "application/octet-stream" never breaks OCR
+  function sniffMimeTypeFromBase64(cleanBase64: string, explicitMime?: string, dataUrlMime?: string): string {
+    try {
+      const head = Buffer.from(cleanBase64.slice(0, 64), 'base64');
+      // PDF: %PDF
+      if (head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) {
+        return 'application/pdf';
+      }
+      // PNG: 89 50 4E 47
+      if (head.length >= 4 && head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) {
+        return 'image/png';
+      }
+      // JPEG: FF D8 FF
+      if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+        return 'image/jpeg';
+      }
+      // WEBP: RIFF....WEBP
+      if (
+        head.length >= 12 &&
+        head.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        head.subarray(8, 12).toString('ascii') === 'WEBP'
+      ) {
+        return 'image/webp';
+      }
+      // GIF: GIF8
+      if (head.length >= 4 && head.subarray(0, 4).toString('ascii') === 'GIF8') {
+        return 'image/gif';
+      }
+      // HEIC / HEIF: ....ftypheic / ftypheix / ftypmif1 / ftypheif
+      if (head.length >= 12 && head.subarray(4, 8).toString('ascii') === 'ftyp') {
+        const brand = head.subarray(8, 12).toString('ascii').toLowerCase();
+        if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heif'].includes(brand)) {
+          return 'image/heic';
+        }
+      }
+    } catch {
+      // fall through to declared MIME
+    }
+
+    const candidates = [explicitMime, dataUrlMime]
+      .map((m) => (m || '').toLowerCase().trim())
+      .filter((m) => m && m !== 'application/octet-stream' && (m.startsWith('image/') || m === 'application/pdf'));
+
+    return candidates[0] || 'image/jpeg';
+  }
+
+  // Helper: race a promise against a hard timeout so high-demand spikes never hang the request
+  function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Timeout (${timeoutMs}ms) em ${label}`)), timeoutMs);
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  // Helper: call Gemini via official Interactions API (ai.interactions.create) with fast timeout + resilient fallback cascade
+  async function callGeminiJsonInteraction(
+    input: any,
     systemInstruction: string,
-    options?: { responseSchema?: any; thinkingLevel?: ThinkingLevel }
-  ) {
-    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+    options?: {
+      schema?: Record<string, any>;
+      models?: Array<{ model: string; timeoutMs: number; thinkingLevel?: 'low' | 'medium' }>;
+    }
+  ): Promise<{ text: string; modelUsed: string }> {
+    const attempts = options?.models || [
+      { model: 'gemini-3.5-flash-lite', timeoutMs: 18000 },
+      { model: 'gemini-4-hydrogen', timeoutMs: 22000, thinkingLevel: 'low' as const },
+      { model: 'gemini-3.5-flash-lite', timeoutMs: 18000 },
+    ];
+
     let lastError: any = null;
 
-    for (const modelName of modelsToTry) {
+    for (let idx = 0; idx < attempts.length; idx++) {
+      const attempt = attempts[idx];
       try {
-        const config: any = {
-          responseMimeType: 'application/json',
-          systemInstruction,
+        const requestBody: any = {
+          model: attempt.model,
+          input,
+          system_instruction: systemInstruction,
+          response_format: options?.schema
+            ? {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: options.schema,
+              }
+            : {
+                type: 'text',
+                mime_type: 'application/json',
+              },
+          store: false,
         };
-        if (options?.responseSchema) {
-          config.responseSchema = options.responseSchema;
-        }
-        if (modelName === 'gemini-4-hydrogen') {
-          config.thinkingConfig = {
-            thinkingLevel: options?.thinkingLevel ?? ThinkingLevel.LOW,
+
+        if (attempt.thinkingLevel && attempt.model === 'gemini-4-hydrogen') {
+          requestBody.generation_config = {
+            thinking_level: attempt.thinkingLevel,
           };
         }
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents,
-          config,
-        });
-        if (response && response.text) {
-          return response.text;
+
+        const interaction = await withTimeout(
+          ai.interactions.create(requestBody),
+          attempt.timeoutMs,
+          attempt.model
+        );
+
+        const outputText = (interaction?.output_text || '').trim();
+        if (outputText) {
+          return { text: outputText, modelUsed: attempt.model };
         }
+        throw new Error(`Resposta vazia de ${attempt.model}`);
       } catch (err: any) {
         lastError = err;
-        console.warn(`Modelo ${modelName} indisponível (${err?.status || err?.message}), tentando próximo modelo...`);
+        console.warn(
+          `Tentativa ${idx + 1} (${attempt.model}) falhou (${err?.status || err?.message}), tentando próximo fallback...`
+        );
+        if (idx < attempts.length - 1) {
+          await new Promise((r) => setTimeout(r, 400));
+        }
       }
     }
+
     throw lastError || new Error('Não foi possível processar a solicitação com os modelos Gemini.');
+  }
+
+  // Wrapper for text-only JSON endpoints (clinical-analysis & medication-lookup)
+  async function generateWithModelFallback(
+    promptText: string,
+    systemInstruction: string,
+    options?: { schema?: Record<string, any> }
+  ): Promise<string> {
+    const { text } = await callGeminiJsonInteraction(promptText, systemInstruction, {
+      schema: options?.schema,
+      models: [
+        { model: 'gemini-3.5-flash-lite', timeoutMs: 12000 },
+        { model: 'gemini-4-hydrogen', timeoutMs: 16000, thinkingLevel: 'low' },
+      ],
+    });
+    return text;
   }
 
   // API endpoint for ANVISA active database status
@@ -803,7 +929,7 @@ Retorne estritamente um objeto JSON válido com:
         'Você é um especialista em farmácia clínica hospitalar. Avalie obrigatoriamente todos os medicamentos enviados na lista e retorne apenas JSON válido.'
       );
 
-      const cleanedJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
+      const cleanedJson = extractJsonString(textOutput);
       const parsedData = JSON.parse(cleanedJson);
 
       const mergedInteractions = Array.isArray(parsedData.interactions) && parsedData.interactions.length > 0
@@ -838,71 +964,71 @@ Retorne estritamente um objeto JSON válido com:
     }
   });
 
-  // Structured JSON schema for high-accuracy Brazilian medical prescription OCR (photos, scans & PDFs)
+  // Structured JSON schema (standard lowercase JSON Schema types for Interactions API)
   const PRESCRIPTION_OCR_SCHEMA = {
-    type: Type.OBJECT,
+    type: 'object',
     properties: {
       patientName: {
-        type: Type.STRING,
+        type: 'string',
         description:
           'Nome completo do paciente encontrado no cabeçalho, etiqueta, prontuário ou corpo da receita. Retorne "" se não constar.',
       },
       patientBed: {
-        type: Type.STRING,
+        type: 'string',
         description: 'Leito, quarto, box ou acomodação do paciente (ex: "302", "12-A", "Box 04"). Retorne "" se não constar.',
       },
       patientWard: {
-        type: Type.STRING,
+        type: 'string',
         description:
           'Setor, unidade, ala, clínica, enfermaria, UTI ou pronto-socorro (ex: "UTI Adulto", "Clínica Médica"). Retorne "" se não constar.',
       },
       patientAge: {
-        type: Type.STRING,
+        type: 'string',
         description:
           'Idade do paciente (ex: "64 anos"). Se houver apenas data de nascimento (DN/Nasc.), calcule ou informe a idade correspondente. Retorne "" se não constar.',
       },
       patientClCr: {
-        type: Type.STRING,
+        type: 'string',
         description: 'Função renal, ClCr, TFG ou Creatinina se informada na prescrição. Retorne "" se não constar.',
       },
       prescriber: {
-        type: Type.STRING,
+        type: 'string',
         description: 'Nome do médico prescritor e CRM/UF se visíveis (inclusive em carimbo ou assinatura digital). Retorne "" se não constar.',
       },
       allergies: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
+        type: 'array',
+        items: { type: 'string' },
         description:
           'Lista de TODAS as alergias, hipersensibilidades ou intolerâncias medicamentosas/alimentares registradas em qualquer parte da prescrição (ex: cabeçalho, tarja vermelha, alerta, rodapé, anotações manuscritas). Cada alérgeno como um item separado (ex: ["Dipirona", "Penicilina"]). Retorne array vazio [] se a receita indicar "Nega alergias", "Sem alergias", "NKDA" ou não mencionar alergias.',
       },
       extractedItems: {
-        type: Type.ARRAY,
+        type: 'array',
         description: 'Todos os medicamentos e soluções prescritos no documento.',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
             drugName: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Nome do medicamento / princípio ativo ou nome comercial normalizado e legível.',
             },
             dose: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Concentração ou dose prescrita (ex: "500mg", "1g", "40mg/0,4mL", "100mL").',
             },
             posology: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Instrução posológica completa lida na receita (incluindo diluição, tempo de infusão ou condição ACM/SN se houver).',
             },
             frequency: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Frequência/intervalo (ex: "8/8h", "12/12h", "6/6h", "24/24h (1x/dia)", "Se necessário (ACM)", "Dose única").',
             },
             schedule: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Horários aprazados na folha ou aprazamento padrão correspondente (ex: "06:00 - 14:00 - 22:00", "08:00 - 20:00", "Se necessário (ACM)").',
             },
             route: {
-              type: Type.STRING,
+              type: 'string',
               description: 'Via de administração (ex: "Oral (VO)", "Intravenosa (IV / EV)", "Intramuscular (IM)", "Subcutânea (SC)", "Inalatória / Nebulização", "Tópica / Dermatológica", "Sonda Enteral (SNE / SNG)").',
             },
           },
@@ -930,11 +1056,11 @@ Retorne estritamente um objeto JSON válido com:
       return res.status(400).json({ error: 'Arquivo ou foto da prescrição não enviado.' });
     }
 
-    // Properly parse any Data URL (image/* or application/pdf, including optional params like ;filename=...) and preserve true MIME type
+    // Properly parse any Data URL (image/* or application/pdf) and sniff real MIME type from magic bytes
     const rawDataStr = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
-    const dataUrlMatch = rawDataStr.match(/^data:([^;,]+)(?:;[^,]*)*;base64,(.+)$/s);
-    const detectedMime = (dataUrlMatch?.[1] || mimeType || 'image/jpeg').toLowerCase().trim();
-    const cleanBase64 = (dataUrlMatch?.[2] || rawDataStr.replace(/^data:[^,]+,/, '')).replace(/\s+/g, '');
+    const dataUrlMatch = rawDataStr.match(/^data:([^;,]*)(?:;[^,]*)*;base64,(.+)$/s);
+    const cleanBase64 = (dataUrlMatch?.[2] || rawDataStr.replace(/^data:[^,]*,/, '')).replace(/\s+/g, '');
+    const detectedMime = sniffMimeTypeFromBase64(cleanBase64, mimeType, dataUrlMatch?.[1]);
     const isPdf = detectedMime === 'application/pdf';
 
     if (!cleanBase64 && !rawOcrText) {
@@ -972,33 +1098,30 @@ REGRAS CRÍTICAS DE EXTRAÇÃO (LEIA TUDO SEM OMITIR NENHUM CAMPO PRESENTE):
    - NÃO inclua cuidados de enfermagem não-medicamentosos (como "dieta livre", "cabeceira elevada 30°", "sinais vitais 6/6h", "mudança de decúbito") na lista de medicamentos.
 `;
 
-    try {
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('Chave de API Gemini ausente no servidor.');
-      }
+    const ocrSystemInstruction =
+      'Você é um sistema especialista de OCR clínico hospitalar de altíssima precisão. Extraia com 100% de fidelidade o nome do paciente, TODAS as alergias registradas, leito, setor, idade, prescritor e TODOS os medicamentos com dose, via, frequência, horários e posologia. Nunca omita alergias nem o nome do paciente quando presentes no documento. Retorne exclusivamente o JSON conforme o schema.';
 
-      const textOutput = await generateWithModelFallback(
-        {
-          parts: [
-            {
-              inlineData: {
-                mimeType: detectedMime,
-                data: cleanBase64,
-              },
-            },
-            { text: prompt },
-          ],
-        },
-        'Você é um sistema especialista de OCR clínico hospitalar de altíssima precisão. Extraia com 100% de fidelidade o nome do paciente, TODAS as alergias registradas, leito, setor, idade, prescritor e TODOS os medicamentos com dose, via, frequência, horários e posologia. Nunca omita alergias nem o nome do paciente quando presentes no documento. Retorne exclusivamente o JSON conforme o schema.',
-        {
-          responseSchema: PRESCRIPTION_OCR_SCHEMA,
-          thinkingLevel: ThinkingLevel.MEDIUM,
-        }
-      );
+    const multimodalInput = [
+      isPdf
+        ? {
+            type: 'document',
+            mime_type: 'application/pdf',
+            data: cleanBase64,
+          }
+        : {
+            type: 'image',
+            mime_type: detectedMime,
+            data: cleanBase64,
+          },
+      {
+        type: 'text',
+        text: prompt,
+      },
+    ];
 
-      const cleanedJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
+    const parseOcrResponse = (rawText: string) => {
+      const cleanedJson = extractJsonString(rawText);
       const parsed = JSON.parse(cleanedJson);
-
       const extractedItems: PrescriptionItemInput[] = Array.isArray(parsed.extractedItems)
         ? parsed.extractedItems
             .filter((it: any) => it && typeof it.drugName === 'string' && it.drugName.trim().length > 0)
@@ -1009,9 +1132,51 @@ REGRAS CRÍTICAS DE EXTRAÇÃO (LEIA TUDO SEM OMITIR NENHUM CAMPO PRESENTE):
               posology: normalizeClinicalTerm((it.posology || 'Conforme prescrição médica').trim()),
               frequency: (it.frequency || 'Conforme prescrição').trim(),
               schedule: (it.schedule || inferScheduleFromFrequency(it.frequency || it.posology || '')).trim(),
-              route: (it.route || inferRouteFromLine(it.posology || '')).trim()
+              route: (it.route || inferRouteFromLine(it.posology || '')).trim(),
             }))
         : [];
+      return { parsed, extractedItems };
+    };
+
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        throw new Error('Chave de API Gemini ausente no servidor.');
+      }
+
+      // Fast primary pass with gemini-3.5-flash-lite (typically 1-3s), cascading to gemini-4-hydrogen on failure
+      const firstPass = await callGeminiJsonInteraction(multimodalInput, ocrSystemInstruction, {
+        schema: PRESCRIPTION_OCR_SCHEMA,
+        models: [
+          { model: 'gemini-3.5-flash-lite', timeoutMs: 20000 },
+          { model: 'gemini-4-hydrogen', timeoutMs: 25000, thinkingLevel: 'low' },
+          { model: 'gemini-3.5-flash-lite', timeoutMs: 20000 },
+        ],
+      });
+
+      let { parsed, extractedItems } = parseOcrResponse(firstPass.text);
+      let modelUsed = firstPass.modelUsed;
+
+      // If flash-lite returned 0 medications (e.g. very hard cursive handwriting), automatically escalate once to gemini-4-hydrogen
+      if (extractedItems.length === 0 && modelUsed === 'gemini-3.5-flash-lite') {
+        try {
+          const secondPass = await callGeminiJsonInteraction(multimodalInput, ocrSystemInstruction, {
+            schema: PRESCRIPTION_OCR_SCHEMA,
+            models: [{ model: 'gemini-4-hydrogen', timeoutMs: 24000, thinkingLevel: 'low' }],
+          });
+          const escalated = parseOcrResponse(secondPass.text);
+          if (
+            escalated.extractedItems.length > 0 ||
+            (escalated.parsed?.patientName && !parsed?.patientName) ||
+            (Array.isArray(escalated.parsed?.allergies) && escalated.parsed.allergies.length > 0)
+          ) {
+            parsed = escalated.parsed;
+            extractedItems = escalated.extractedItems;
+            modelUsed = secondPass.modelUsed;
+          }
+        } catch (escalationErr: any) {
+          console.warn('Escalonamento secundário indisponível, mantendo primeira leitura:', escalationErr?.message);
+        }
+      }
 
       const extractedAllergies = sanitizeExtractedAllergies(parsed.allergies);
       const passedAllergies = sanitizeExtractedAllergies(patientAllergies);
@@ -1039,17 +1204,18 @@ REGRAS CRÍTICAS DE EXTRAÇÃO (LEIA TUDO SEM OMITIR NENHUM CAMPO PRESENTE):
         allergies: extractedAllergies,
         extractedItems,
         analysis,
-        ocrEngine: 'gemini-vision'
+        ocrEngine: modelUsed
       });
     } catch (geminiError: any) {
       console.warn('Gemini Vision falhou para leitura da prescrição:', geminiError?.status || geminiError?.message);
 
-      // Tesseract only supports raster images (PNG/JPEG/BMP/WebP), never PDFs
-      if (isPdf) {
-        return res.status(502).json({
-          error:
-            'Não foi possível ler o arquivo PDF da prescrição neste momento. Tente enviar novamente ou tire uma foto nítida da prescrição.'
-        });
+      // Tesseract only supports standard raster images (PNG/JPEG/BMP/WebP), never PDFs or HEIC
+      if (isPdf || detectedMime === 'image/heic' || detectedMime === 'image/heif') {
+        const msg =
+          geminiError?.status === 403 || geminiError?.status === 400
+            ? 'Erro de autenticação ou formato na leitura da prescrição. Tente enviar uma foto nítida (JPG/PNG) ou PDF válido.'
+            : 'Serviço de leitura temporariamente sobrecarregado para este arquivo. Tente enviar novamente em alguns segundos.';
+        return res.status(502).json({ error: msg });
       }
 
       try {
@@ -1134,7 +1300,7 @@ Responda APENAS com o objeto JSON válido, sem markdown adicional.
         prompt,
         'Você é um especialista em regulação de medicamentos da ANVISA que retorna dados estritamente em JSON.'
       );
-      const cleanedJson = textOutput.replace(/```json/g, '').replace(/```/g, '').trim();
+      const cleanedJson = extractJsonString(textOutput);
       const parsedData = JSON.parse(cleanedJson);
 
       res.json(parsedData);

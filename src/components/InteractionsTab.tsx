@@ -616,25 +616,36 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     setErrorMsg(null);
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
       const response = await fetch('/api/clinical-analysis', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           prescriptionItems: itemsToAnalyze,
           patientAllergies: allergiesToAnalyze,
           patientInfo: pInfo
         })
       });
+      clearTimeout(timeoutId);
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Erro ao realizar análise clínica.');
+      const rawText = await response.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data) {
+        throw new Error(data?.error || 'Erro ao realizar análise clínica.');
       }
 
       setAnalysisResult(data);
     } catch (err: any) {
       console.error(err);
-      setErrorMsg('Análise processada pelo motor farmacêutico local.');
+      setErrorMsg(err?.name === 'AbortError' ? 'A análise demorou mais que o esperado. Tente novamente.' : (err?.message || 'Erro ao realizar análise clínica.'));
     } finally {
       setLoadingAI(false);
     }
@@ -774,7 +785,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 2200;
+        const maxDim = 1800;
         let width = img.naturalWidth || img.width || 1600;
         let height = img.naturalHeight || img.height || 1200;
         if (width > maxDim || height > maxDim) {
@@ -794,7 +805,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.92);
+          const compressed = canvas.toDataURL('image/jpeg', 0.85);
           resolve({ dataUrl: compressed, mimeType: 'image/jpeg', isPdf: false });
         } else {
           resolve({ dataUrl: rawDataUrl, mimeType: detectedMime, isPdf: false });
@@ -842,19 +853,54 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
         setPrescriptionPhotoUrl(dataUrl);
       }
 
-      const response = await fetch('/api/analyze-prescription-photo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: dataUrl,
-          mimeType,
-          patientAllergies: []
-        })
-      });
+      if (dataUrl.length > 32 * 1024 * 1024) {
+        throw new Error('O arquivo selecionado é muito grande (máx. 24 MB). Envie uma foto ou PDF menor.');
+      }
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Não foi possível analisar o arquivo da prescrição.');
+      const sendOcrRequest = async () => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 55000);
+        try {
+          const response = await fetch('/api/analyze-prescription-photo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              imageBase64: dataUrl,
+              mimeType,
+              patientAllergies: []
+            })
+          });
+
+          const rawText = await response.text();
+          let parsedBody: any = null;
+          try {
+            parsedBody = rawText ? JSON.parse(rawText) : null;
+          } catch {
+            parsedBody = null;
+          }
+
+          return { response, data: parsedBody };
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      };
+
+      let result = await sendOcrRequest();
+      // Automatic 1x retry on transient server/gateway errors
+      if (!result.response.ok && result.response.status >= 500) {
+        await new Promise((r) => setTimeout(r, 900));
+        result = await sendOcrRequest();
+      }
+
+      const { response, data } = result;
+      if (!response.ok || !data) {
+        if (response.status === 413) {
+          throw new Error('O arquivo enviado é muito grande. Tente tirar uma foto mais leve ou reduzir o PDF.');
+        }
+        throw new Error(
+          data?.error || 'Não foi possível ler a prescrição neste momento. Tente enviar novamente.'
+        );
       }
 
       const extractedName = (data.patientName || '').trim();
@@ -917,7 +963,11 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
       }
     } catch (err: any) {
       console.error(err);
-      setErrorMsg(err.message || 'Erro ao analisar o arquivo ou foto da prescrição.');
+      if (err?.name === 'AbortError') {
+        setErrorMsg('A leitura da prescrição demorou mais que o normal. Verifique sua conexão e tente enviar novamente.');
+      } else {
+        setErrorMsg(err?.message || 'Erro ao analisar o arquivo ou foto da prescrição.');
+      }
     } finally {
       setLoadingPhotoOCR(false);
     }
@@ -1291,7 +1341,7 @@ export const InteractionsTab: React.FC<InteractionsTabProps> = ({
               <span>Arquivo / PDF</span>
               <input
                 type="file"
-                accept="image/*,application/pdf,.pdf"
+                accept="image/*,application/pdf,.pdf,.heic,.heif,.jpg,.jpeg,.png,.webp"
                 onChange={handlePhotoFileChange}
                 className="hidden"
               />
