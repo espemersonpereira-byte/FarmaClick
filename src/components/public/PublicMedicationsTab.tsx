@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Heart, ChevronRight, X } from 'lucide-react';
-import { Medication } from '../../data/medications';
+import { Medication, formatMedicationTitleCase } from '../../data/medications';
 import {
   PATIENT_CLASS_CATEGORIES,
   PATIENT_PROBLEM_SHORTCUTS,
   matchesPatientKeywords,
 } from '../../data/patientGuidance';
+import { PastelIconBox, BicolorCapsuleIcon } from '../ColoredIcons';
 
 interface PublicMedicationsTabProps {
   medications: Medication[];
@@ -80,9 +81,14 @@ export const PublicMedicationsTab: React.FC<PublicMedicationsTabProps> = ({
   return (
     <div className="space-y-5 pb-8 max-w-5xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Remédios
-        </h1>
+        <div className="flex items-center gap-3 min-w-0">
+          <PastelIconBox tone="coral" size="sm">
+            <BicolorCapsuleIcon className="w-6 h-6" />
+          </PastelIconBox>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Remédios
+          </h1>
+        </div>
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
           {filteredMeds.length.toLocaleString('pt-BR')} encontrados
         </span>
@@ -90,7 +96,7 @@ export const PublicMedicationsTab: React.FC<PublicMedicationsTabProps> = ({
 
       {/* Large Rounded Search Input */}
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
         <input
           type="text"
           value={searchTerm}
@@ -98,8 +104,8 @@ export const PublicMedicationsTab: React.FC<PublicMedicationsTabProps> = ({
             setSearchTerm(e.target.value);
             setVisibleCount(40);
           }}
-          placeholder="Buscar remédio ou princípio ativo..."
-          className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-11 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+          placeholder="Buscar remédio..."
+          className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-12 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
         />
         {searchTerm && (
           <button
@@ -168,14 +174,19 @@ export const PublicMedicationsTab: React.FC<PublicMedicationsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMedication(med)}
-                  className="min-w-0 flex-1 text-left space-y-1"
+                  className="min-w-0 flex-1 text-left flex items-center gap-3"
                 >
-                  <p className="text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
-                    {med.name}
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words">
-                    {med.activePrinciple || med.therapeuticClass}
-                  </p>
+                  <PastelIconBox tone="coral" size="sm">
+                    <BicolorCapsuleIcon className="w-5 h-5" />
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
+                      {formatMedicationTitleCase(med.name)}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 break-words leading-snug">
+                      {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                    </p>
+                  </div>
                 </button>
 
                 <div className="flex items-center gap-1 shrink-0">

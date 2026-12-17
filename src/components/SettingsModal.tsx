@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
   X,
-  UserRound,
-  Stethoscope,
   Sun,
   Moon,
   Type,
@@ -21,6 +19,11 @@ import {
   ThemeMode,
 } from '../utils/appPreferences';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
+import {
+  PastelIconBox,
+  PatientAvatarColorIcon,
+  ProStethoscopeColorIcon,
+} from './ColoredIcons';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -103,15 +106,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100/60 dark:hover:bg-slate-800/60'
                 }`}
               >
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    settings.mode === 'public'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <UserRound className="w-5 h-5" />
-                </div>
+                <PastelIconBox tone="sky" size="sm">
+                  <PatientAvatarColorIcon className="w-6 h-6" />
+                </PastelIconBox>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
@@ -140,15 +137,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100/60 dark:hover:bg-slate-800/60'
                 }`}
               >
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    settings.mode === 'professional'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <Stethoscope className="w-5 h-5" />
-                </div>
+                <PastelIconBox tone="teal" size="sm">
+                  <ProStethoscopeColorIcon className="w-6 h-6" />
+                </PastelIconBox>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-sm font-bold text-slate-900 dark:text-white">

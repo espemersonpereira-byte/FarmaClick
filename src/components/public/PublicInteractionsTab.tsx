@@ -9,8 +9,9 @@ import {
   X,
   Info,
 } from 'lucide-react';
-import { Medication } from '../../data/medications';
+import { Medication, formatMedicationTitleCase } from '../../data/medications';
 import { evaluateSimplePatientInteraction } from '../../data/patientGuidance';
+import { PastelIconBox, InteractionsDuoIcon } from '../ColoredIcons';
 
 interface PublicInteractionsTabProps {
   medications: Medication[];
@@ -40,7 +41,7 @@ export const PublicInteractionsTab: React.FC<PublicInteractionsTabProps> = ({
         m.name.toLowerCase().includes(query) ||
         (m.activePrinciple && m.activePrinciple.toLowerCase().includes(query))
       ) {
-        const label = m.name;
+        const label = formatMedicationTitleCase(m.name);
         const key = label.toLowerCase();
         if (!seen.has(key)) {
           seen.add(key);
@@ -59,13 +60,18 @@ export const PublicInteractionsTab: React.FC<PublicInteractionsTabProps> = ({
 
   return (
     <div className="space-y-5 pb-20 max-w-3xl mx-auto">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Interações
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Escolha dois remédios para ver se podem ser tomados juntos.
-        </p>
+      <div className="flex items-center gap-3.5">
+        <PastelIconBox tone="orange" size="md">
+          <InteractionsDuoIcon className="w-7 h-7" />
+        </PastelIconBox>
+        <div className="space-y-0.5 min-w-0">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Interações
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Escolha dois remédios para ver se podem ser tomados juntos.
+          </p>
+        </div>
       </div>
 
       {/* Two-Medication Input Card */}
@@ -83,7 +89,7 @@ export const PublicInteractionsTab: React.FC<PublicInteractionsTabProps> = ({
               onFocus={() => setFocusedField('a')}
               onBlur={() => setTimeout(() => setFocusedField((curr) => (curr === 'a' ? null : curr)), 160)}
               onChange={(e) => setDrugA(e.target.value)}
-              placeholder="Ex: Losartana, Dipirona..."
+              placeholder="Ex: Losartana"
               className="w-full rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 py-3.5 pl-10 pr-10 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-blue-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
             />
             {drugA && (
@@ -136,7 +142,7 @@ export const PublicInteractionsTab: React.FC<PublicInteractionsTabProps> = ({
               onFocus={() => setFocusedField('b')}
               onBlur={() => setTimeout(() => setFocusedField((curr) => (curr === 'b' ? null : curr)), 160)}
               onChange={(e) => setDrugB(e.target.value)}
-              placeholder="Ex: Ibuprofeno, Omeprazol..."
+              placeholder="Ex: Ibuprofeno"
               className="w-full rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 py-3.5 pl-10 pr-10 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-blue-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
             />
             {drugB && (

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Settings, User, Sun, Moon } from 'lucide-react';
+import { User, Sun, Moon } from 'lucide-react';
 import { CapsuleLogo } from './CapsuleLogo';
+import { SettingsGearColorIcon } from './ColoredIcons';
 import { AppMode, ThemeMode } from '../utils/appPreferences';
 
 interface UserProfile {
@@ -94,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Configurações"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition shrink-0"
           >
-            <Settings className="w-[18px] h-[18px] shrink-0" />
+            <SettingsGearColorIcon className="w-5 h-5 shrink-0" />
             <span className="hidden sm:inline text-xs font-semibold">Configurações</span>
           </button>
         </div>

@@ -10,10 +10,11 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { Medication, InterventionLog } from '../../data/medications';
+import { Medication, InterventionLog, formatMedicationTitleCase } from '../../data/medications';
 import { evaluateProfessionalInteraction } from '../../data/professionalModules';
 import { InteractionsTab } from '../InteractionsTab';
 import { SavedPrescription } from '../PrescriptionsTab';
+import { PastelIconBox, InteractionsDuoIcon, OcrScannerIcon } from '../ColoredIcons';
 
 interface ProInteractionsHubProps {
   medications: Medication[];
@@ -76,10 +77,11 @@ export const ProInteractionsHub: React.FC<ProInteractionsHubProps> = ({
         m.name.toLowerCase().includes(q) ||
         (m.activePrinciple && m.activePrinciple.toLowerCase().includes(q))
       ) {
-        const key = m.name.toLowerCase();
+        const label = formatMedicationTitleCase(m.name);
+        const key = label.toLowerCase();
         if (!seen.has(key)) {
           seen.add(key);
-          out.push(m.name);
+          out.push(label);
         }
       }
       if (out.length >= 6) break;
@@ -104,9 +106,18 @@ export const ProInteractionsHub: React.FC<ProInteractionsHubProps> = ({
 
       {/* Mode Pill Switcher: Quick Pairwise Interaction vs Prescription/OCR Clinical Analysis */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Interações e Prescrição
-        </h1>
+        <div className="flex items-center gap-3 min-w-0">
+          <PastelIconBox tone={view === 'ocr' ? 'purple' : 'orange'} size="sm">
+            {view === 'ocr' ? (
+              <OcrScannerIcon className="w-6 h-6" />
+            ) : (
+              <InteractionsDuoIcon className="w-6 h-6" />
+            )}
+          </PastelIconBox>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Interações e Prescrição
+          </h1>
+        </div>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-1 shadow-xs">
           <button
             type="button"
@@ -152,7 +163,7 @@ export const ProInteractionsHub: React.FC<ProInteractionsHubProps> = ({
                     onFocus={() => setFocusedField('a')}
                     onBlur={() => setTimeout(() => setFocusedField((c) => (c === 'a' ? null : c)), 160)}
                     onChange={(e) => setDrugA(e.target.value)}
-                    placeholder="Ex: Losartana, Varfarina..."
+                    placeholder="Ex: Losartana"
                     className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 py-3 pl-10 pr-9 text-sm text-slate-900 dark:text-white focus:border-blue-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                   />
                   {drugA && (
@@ -197,7 +208,7 @@ export const ProInteractionsHub: React.FC<ProInteractionsHubProps> = ({
                     onFocus={() => setFocusedField('b')}
                     onBlur={() => setTimeout(() => setFocusedField((c) => (c === 'b' ? null : c)), 160)}
                     onChange={(e) => setDrugB(e.target.value)}
-                    placeholder="Ex: Espironolactona, Clopidogrel..."
+                    placeholder="Ex: Espironolactona"
                     className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 py-3 pl-10 pr-9 text-sm text-slate-900 dark:text-white focus:border-blue-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                   />
                   {drugB && (
@@ -332,14 +343,19 @@ export const ProInteractionsHub: React.FC<ProInteractionsHubProps> = ({
           )}
 
           {/* Callout to full Prescription OCR analysis */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">
-                Precisa analisar uma prescrição completa ou foto/PDF?
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Use o modo Prescrição / OCR para cruzar vários fármacos, alergias, ajuste renal e salvar intervenções.
-              </p>
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <PastelIconBox tone="purple" size="sm">
+                <OcrScannerIcon className="w-6 h-6" />
+              </PastelIconBox>
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                  Precisa analisar uma prescrição completa ou foto/PDF?
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Use o modo Prescrição / OCR para cruzar vários fármacos, alergias, ajuste renal e salvar intervenções.
+                </p>
+              </div>
             </div>
             <button
               type="button"

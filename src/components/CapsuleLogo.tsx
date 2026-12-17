@@ -173,7 +173,7 @@ const RECENT_MEDS_CLEARED_KEY = 'farmaclick_recent_consulted_cleared';
 const DEFAULT_RECENT_NAMES = [
   'Dipirona Monoidratada',
   'Amoxicilina + Clavulanato de Potássio',
-  'CLORETO DE SÓDIO 0,9%'
+  'Cloreto de Sódio 0,9%'
 ];
 
 export function getRecentConsultedMedications(allMeds: Medication[]): Medication[] {

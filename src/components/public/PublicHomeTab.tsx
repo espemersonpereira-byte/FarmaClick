@@ -1,21 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Search,
-  Heart,
-  Clock,
-  ArrowLeftRight,
-  ChevronRight,
-  Activity,
-  Droplets,
-  HeartPulse,
-  Thermometer,
-  Shield,
-  Brain,
-  Stethoscope,
-  X,
-} from 'lucide-react';
-import { Medication } from '../../data/medications';
+import { Search, ChevronRight, X } from 'lucide-react';
+import { Medication, formatMedicationTitleCase } from '../../data/medications';
 import { PATIENT_PROBLEM_SHORTCUTS } from '../../data/patientGuidance';
+import {
+  PastelIconBox,
+  BicolorCapsuleIcon,
+  InteractionsDuoIcon,
+  CareHeartBottleIcon,
+  HospitalShieldIcon,
+  HeartFavoriteColorIcon,
+  ClockHistoryColorIcon,
+  ProblemShortcutColorIcon,
+} from '../ColoredIcons';
 
 interface PublicHomeTabProps {
   medications: Medication[];
@@ -26,14 +22,17 @@ interface PublicHomeTabProps {
   onNavigateTab: (tab: string) => void;
 }
 
-const SHORTCUT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  pressao: Activity,
-  diabetes: Droplets,
-  coracao: HeartPulse,
-  dor: Thermometer,
-  colesterol: Shield,
-  ansiedade: Brain,
-  estomago: Stethoscope,
+const PROBLEM_TONE_MAP: Record<
+  string,
+  'coral' | 'sky' | 'rose' | 'orange' | 'emerald' | 'purple' | 'teal'
+> = {
+  pressao: 'rose',
+  diabetes: 'sky',
+  coracao: 'coral',
+  dor: 'orange',
+  colesterol: 'emerald',
+  ansiedade: 'purple',
+  estomago: 'teal',
 };
 
 export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
@@ -78,7 +77,6 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
       if (list.length >= 4) break;
     }
     if (list.length > 0) return list;
-    // Helpful default suggestions on first visit
     const defaultNames = ['Dipirona', 'Losartana', 'Omeprazol', 'Metformina'];
     for (const dn of defaultNames) {
       const found = medications.find((m) =>
@@ -89,10 +87,45 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
     return list;
   }, [medications, recents]);
 
+  const mainCards = [
+    {
+      id: 'remedios',
+      title: 'Remédios',
+      description: 'Para que serve e como tomar.',
+      tone: 'coral' as const,
+      icon: <BicolorCapsuleIcon className="w-7 h-7" />,
+      onClick: () => onNavigateTab('remedios'),
+    },
+    {
+      id: 'interacoes',
+      title: 'Interações',
+      description: 'Veja se pode misturar remédios.',
+      tone: 'orange' as const,
+      icon: <InteractionsDuoIcon className="w-7 h-7" />,
+      onClick: () => onNavigateTab('interacoes'),
+    },
+    {
+      id: 'meus-remedios',
+      title: 'Meus Remédios',
+      description: 'Sua lista diária e favoritos.',
+      tone: 'emerald' as const,
+      icon: <CareHeartBottleIcon className="w-7 h-7" />,
+      onClick: () => onNavigateTab('meus-remedios'),
+    },
+    {
+      id: 'cuidados',
+      title: 'Cuidados em Casa',
+      description: 'Armazenamento e uso seguro.',
+      tone: 'teal' as const,
+      icon: <HospitalShieldIcon className="w-7 h-7" />,
+      onClick: () => onNavigateTab('mais'),
+    },
+  ];
+
   return (
-    <div className="space-y-6 pb-8 max-w-5xl mx-auto">
+    <div className="space-y-7 pb-10 max-w-5xl mx-auto">
       {/* Large Rounded Search Bar */}
-      <section className="space-y-3">
+      <section className="space-y-3.5">
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
           Qual remédio você quer entender?
         </h1>
@@ -102,8 +135,8 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar remédio (ex: Losartana, Dipirona)..."
-            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-11 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition"
+            placeholder="Buscar remédio..."
+            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-12 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition"
           />
           {searchQuery && (
             <button
@@ -129,15 +162,20 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
                     onSelectMedication(med);
                     setSearchQuery('');
                   }}
-                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition min-h-[56px]"
+                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition min-h-[58px]"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white break-words">
-                      {med.name}
-                    </p>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
-                      {med.activePrinciple || med.therapeuticClass}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <PastelIconBox tone="coral" size="sm">
+                      <BicolorCapsuleIcon className="w-5 h-5" />
+                    </PastelIconBox>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white break-words">
+                        {formatMedicationTitleCase(med.name)}
+                      </p>
+                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+                        {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                      </p>
+                    </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
@@ -160,10 +198,44 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
         )}
       </section>
 
-      {/* Atalhos por problema */}
-      <section className="space-y-3">
+      {/* Primary Uniform Modular Cards Grid */}
+      <section className="space-y-3.5">
+        <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+          Acesso Rápido
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {mainCards.map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={card.onClick}
+              className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 text-left shadow-xs hover:shadow-sm hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col justify-between gap-4 min-h-[156px]"
+            >
+              <div className="space-y-3.5">
+                <PastelIconBox tone={card.tone} size="md">
+                  {card.icon}
+                </PastelIconBox>
+                <div className="space-y-1">
+                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug tracking-tight break-words">
+                    {card.title}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
+                    {card.description}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                Acessar →
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Atalhos por problema — Uniform Modular Cards */}
+      <section className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
             Atalhos por problema
           </h2>
           <button
@@ -175,56 +247,34 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {PATIENT_PROBLEM_SHORTCUTS.map((item) => {
-            const Icon = SHORTCUT_ICONS[item.id] || Activity;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectProblemShortcut(item.id)}
-                className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 text-left shadow-xs hover:border-blue-500 dark:hover:border-blue-500 transition flex flex-col justify-between gap-3 min-h-[112px]"
-              >
-                <div
-                  className={`w-10 h-10 rounded-xl border flex items-center justify-center ${item.accentBg} ${item.accentText}`}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition leading-snug break-words">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {PATIENT_PROBLEM_SHORTCUTS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectProblemShortcut(item.id)}
+              className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 text-left shadow-xs hover:shadow-sm hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col justify-between gap-3.5 min-h-[148px]"
+            >
+              <div className="space-y-3">
+                <PastelIconBox tone={PROBLEM_TONE_MAP[item.id] || 'emerald'} size="sm">
+                  <ProblemShortcutColorIcon id={item.id} className="w-6 h-6" />
+                </PastelIconBox>
+                <div className="space-y-1 min-w-0">
+                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
                     {item.label}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug break-words">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
                     {item.description}
                   </p>
                 </div>
-              </button>
-            );
-          })}
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                Acessar →
+              </span>
+            </button>
+          ))}
         </div>
       </section>
-
-      {/* Quick Interaction Check Banner */}
-      <button
-        type="button"
-        onClick={() => onNavigateTab('interacoes')}
-        className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 transition flex items-center justify-between gap-4 text-left"
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-            <ArrowLeftRight className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-base font-bold text-slate-900 dark:text-white">
-              Posso misturar dois remédios?
-            </p>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Veja na hora com semáforo simples: Pode, Cuidado ou Evite.
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
-      </button>
 
       {/* Favoritos & Recentes */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -232,7 +282,7 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Heart className="w-4 h-4 text-rose-500" />
+              <HeartFavoriteColorIcon className="w-5 h-5" />
               <span>Favoritos</span>
             </h2>
             <button
@@ -253,13 +303,18 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
                   onClick={() => onSelectMedication(med)}
                   className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[60px]"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
-                      {med.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {med.activePrinciple || med.therapeuticClass}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <PastelIconBox tone="coral" size="sm">
+                      <BicolorCapsuleIcon className="w-5 h-5" />
+                    </PastelIconBox>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                        {formatMedicationTitleCase(med.name)}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                      </p>
+                    </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
@@ -278,7 +333,7 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <ClockHistoryColorIcon className="w-5 h-5" />
               <span>{recents.length > 0 ? 'Vistos recentemente' : 'Mais consultados'}</span>
             </h2>
           </div>
@@ -291,13 +346,18 @@ export const PublicHomeTab: React.FC<PublicHomeTabProps> = ({
                 onClick={() => onSelectMedication(med)}
                 className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[60px]"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
-                    {med.name}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {med.activePrinciple || med.therapeuticClass}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <PastelIconBox tone="coral" size="sm">
+                    <BicolorCapsuleIcon className="w-5 h-5" />
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                      {formatMedicationTitleCase(med.name)}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                    </p>
+                  </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>

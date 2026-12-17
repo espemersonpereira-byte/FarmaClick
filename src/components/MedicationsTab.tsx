@@ -24,9 +24,11 @@ import {
   getMedicationPosology,
   getMedicationFullBula,
   getPregnancySafetyInfo,
+  formatMedicationTitleCase,
 } from '../data/medications';
 import { useSwipeBackInterceptor } from './SwipeBackContainer';
 import { getRealisticTarjaBadge, recordRecentConsultedMedication } from './CapsuleLogo';
+import { PastelIconBox, BicolorCapsuleIcon } from './ColoredIcons';
 
 interface MedicationsTabProps {
   medications: Medication[];
@@ -164,10 +166,11 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 .filter(Boolean)
             : ['Comprimido Revestido - Caixa com Blíster X 30'];
 
+      const formattedName = formatMedicationTitleCase(data.name || queryName);
       const newMed: Medication = {
         id: 'anvisa-' + Date.now(),
-        name: data.name || queryName,
-        activePrinciple: data.name || queryName,
+        name: formattedName,
+        activePrinciple: formattedName,
         registrationNumber: 'Ativo',
         registrationExpiry: 'Ativo',
         laboratory: 'Laboratório Farmacêutico',
@@ -212,10 +215,15 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
 
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Fármacos ANVISA
-        </h1>
-        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-3 min-w-0">
+          <PastelIconBox tone="coral" size="sm">
+            <BicolorCapsuleIcon className="w-6 h-6" />
+          </PastelIconBox>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+            Fármacos ANVISA
+          </h1>
+        </div>
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
           {filteredMeds.length.toLocaleString('pt-BR')} itens
         </span>
       </div>
@@ -224,16 +232,16 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <input
               type="text"
-              placeholder="Buscar fármaco ou princípio ativo..."
+              placeholder="Buscar fármaco ou ativo..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setVisibleCount(48);
               }}
-              className="w-full rounded-2xl bg-white dark:bg-slate-900 py-3.5 pl-11 pr-10 text-sm sm:text-base leading-normal text-slate-900 dark:text-white border border-slate-200/90 dark:border-slate-800 placeholder:text-slate-400 shadow-xs focus:border-blue-600 focus:outline-none"
+              className="w-full rounded-2xl bg-white dark:bg-slate-900 py-3.5 pl-12 pr-10 text-sm sm:text-base leading-normal text-slate-900 dark:text-white border border-slate-200/90 dark:border-slate-800 placeholder:text-slate-400 shadow-xs focus:border-blue-600 focus:outline-none"
             />
             {searchTerm && (
               <button
@@ -433,20 +441,25 @@ export const MedicationsTab: React.FC<MedicationsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectMedication(med)}
-                  className="min-w-0 flex-1 text-left space-y-1.5"
+                  className="min-w-0 flex-1 text-left flex items-start sm:items-center gap-3"
                 >
-                  <div>
-                    <p className="text-slate-900 dark:text-white font-semibold text-sm sm:text-base break-words leading-snug">
-                      {med.name}
-                    </p>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm break-words leading-snug mt-0.5">
-                      {med.activePrinciple || med.therapeuticClass}
-                    </p>
-                  </div>
-                  <div className="sm:hidden pt-0.5">
-                    <span className={`inline-block rounded-md px-2.5 py-0.5 text-[11px] ${tarjaBadge.className}`}>
-                      {tarjaBadge.label}
-                    </span>
+                  <PastelIconBox tone="coral" size="sm" className="mt-0.5 sm:mt-0">
+                    <BicolorCapsuleIcon className="w-5 h-5" />
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div>
+                      <p className="text-slate-900 dark:text-white font-semibold text-sm sm:text-base break-words leading-snug">
+                        {formatMedicationTitleCase(med.name)}
+                      </p>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm break-words leading-snug mt-0.5">
+                        {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                      </p>
+                    </div>
+                    <div className="sm:hidden pt-0.5">
+                      <span className={`inline-block rounded-md px-2.5 py-0.5 text-[11px] ${tarjaBadge.className}`}>
+                        {tarjaBadge.label}
+                      </span>
+                    </div>
                   </div>
                 </button>
 

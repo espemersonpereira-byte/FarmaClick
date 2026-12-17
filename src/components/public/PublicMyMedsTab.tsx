@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Heart,
-  Pill,
   Plus,
   Trash2,
   Search,
@@ -9,8 +8,14 @@ import {
   Clock,
   X,
 } from 'lucide-react';
-import { Medication } from '../../data/medications';
+import { Medication, formatMedicationTitleCase } from '../../data/medications';
 import { PersonalMedicationItem } from '../../utils/appPreferences';
+import {
+  PastelIconBox,
+  CareHeartBottleIcon,
+  BicolorCapsuleIcon,
+  HeartFavoriteColorIcon,
+} from '../ColoredIcons';
 
 interface PublicMyMedsTabProps {
   medications: Medication[];
@@ -94,9 +99,14 @@ export const PublicMyMedsTab: React.FC<PublicMyMedsTabProps> = ({
   return (
     <div className="space-y-5 pb-20 max-w-4xl mx-auto">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Meus remédios
-        </h1>
+        <div className="flex items-center gap-3 min-w-0">
+          <PastelIconBox tone="emerald" size="sm">
+            <CareHeartBottleIcon className="w-6 h-6" />
+          </PastelIconBox>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+            Meus remédios
+          </h1>
+        </div>
         {section === 'lista' && (
           <button
             type="button"
@@ -241,25 +251,30 @@ export const PublicMyMedsTab: React.FC<PublicMyMedsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => openMedByName(item.medName)}
-                  className="min-w-0 flex-1 text-left space-y-1.5"
+                  className="min-w-0 flex-1 text-left flex items-start gap-3"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-bold text-slate-900 dark:text-white break-words">
-                      {item.medName}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-900 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
-                      <Clock className="w-3 h-3" />
-                      {item.timePeriod}
-                    </span>
-                  </div>
-                  {item.note && (
-                    <p className="text-sm text-slate-600 dark:text-slate-300">
-                      {item.note}
+                  <PastelIconBox tone="coral" size="sm" className="mt-0.5">
+                    <BicolorCapsuleIcon className="w-5 h-5" />
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-bold text-slate-900 dark:text-white break-words">
+                        {formatMedicationTitleCase(item.medName)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-900 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                        <Clock className="w-3 h-3" />
+                        {item.timePeriod}
+                      </span>
+                    </div>
+                    {item.note && (
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
+                        {item.note}
+                      </p>
+                    )}
+                    <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                      Toque para ler como tomar e cuidados
                     </p>
-                  )}
-                  <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                    Toque para ler como tomar e cuidados
-                  </p>
+                  </div>
                 </button>
 
                 <button
@@ -275,13 +290,15 @@ export const PublicMyMedsTab: React.FC<PublicMyMedsTabProps> = ({
           </div>
         ) : (
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 text-center shadow-xs space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
-              <Pill className="w-6 h-6" />
+            <div className="flex justify-center">
+              <PastelIconBox tone="emerald" size="md">
+                <CareHeartBottleIcon className="w-7 h-7" />
+              </PastelIconBox>
             </div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Sua lista pessoal está vazia
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
               Guarde aqui os remédios que você usa no dia a dia para consultar cuidados rapidamente, sem precisar preencher cadastro.
             </p>
             <button
@@ -308,14 +325,19 @@ export const PublicMyMedsTab: React.FC<PublicMyMedsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMedication(med)}
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 flex-1 text-left flex items-center gap-3"
                 >
-                  <p className="text-base font-bold text-slate-900 dark:text-white break-words">
-                    {med.name}
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {med.activePrinciple || med.therapeuticClass}
-                  </p>
+                  <PastelIconBox tone="coral" size="sm">
+                    <BicolorCapsuleIcon className="w-5 h-5" />
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-bold text-slate-900 dark:text-white break-words">
+                      {formatMedicationTitleCase(med.name)}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                    </p>
+                  </div>
                 </button>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -339,8 +361,12 @@ export const PublicMyMedsTab: React.FC<PublicMyMedsTabProps> = ({
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 text-center shadow-xs space-y-2">
-            <Heart className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 text-center shadow-xs space-y-2.5">
+            <div className="flex justify-center">
+              <PastelIconBox tone="rose" size="md">
+                <HeartFavoriteColorIcon className="w-7 h-7" />
+              </PastelIconBox>
+            </div>
             <p className="text-base font-bold text-slate-900 dark:text-white">
               Nenhum favorito salvo ainda
             </p>

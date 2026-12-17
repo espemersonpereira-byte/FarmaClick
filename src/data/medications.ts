@@ -37,6 +37,161 @@ export function cleanAnvisaText(str: string): string {
     .trim();
 }
 
+const PT_LOWER_WORDS = new Set([
+  'de',
+  'da',
+  'do',
+  'das',
+  'dos',
+  'e',
+  'em',
+  'com',
+  'para',
+  'por',
+  'sem',
+  'ao',
+  'aos',
+  'na',
+  'no',
+  'nas',
+  'nos',
+]);
+
+const CLINICAL_UNIT_MAP: Record<string, string> = {
+  mg: 'mg',
+  mcg: 'mcg',
+  ug: 'mcg',
+  g: 'g',
+  kg: 'kg',
+  ml: 'mL',
+  l: 'L',
+  ui: 'UI',
+  meq: 'mEq',
+  mmol: 'mmol',
+  'mg/ml': 'mg/mL',
+  'mcg/ml': 'mcg/mL',
+  'ui/ml': 'UI/mL',
+  'mg/g': 'mg/g',
+  'mcg/h': 'mcg/h',
+  hcl: 'HCl',
+  nacl: 'NaCl',
+  kcl: 'KCl',
+  iv: 'IV',
+  ev: 'EV',
+  im: 'IM',
+  vo: 'VO',
+  sc: 'SC',
+  sl: 'SL',
+  xr: 'XR',
+  sr: 'SR',
+  cr: 'CR',
+  er: 'ER',
+  lp: 'LP',
+  od: 'OD',
+  xl: 'XL',
+  ap: 'AP',
+  ret: 'Retard',
+  t3: 'T3',
+  t4: 'T4',
+  d3: 'D3',
+  b1: 'B1',
+  b2: 'B2',
+  b6: 'B6',
+  b12: 'B12',
+  k1: 'K1',
+  k2: 'K2',
+  ii: 'II',
+  iii: 'III',
+  uti: 'UTI',
+  anvisa: 'ANVISA',
+  snc: 'SNC',
+  aines: 'AINEs',
+  aine: 'AINE',
+  ieca: 'IECA',
+  bra: 'BRA',
+  ibp: 'IBP',
+};
+
+function formatSingleWord(word: string, isFirstInSegment: boolean, prevWordLower: string): string {
+  if (!word) return word;
+  // Preserve leading/trailing punctuation like parentheses
+  const match = word.match(/^([([{"']*)([^)\]}"']+)([)\]}"'.,;:]*)$/);
+  if (!match) return word;
+  const [, prefix, core, suffix] = match;
+  const lowerCore = core.toLowerCase();
+
+  // Handle hyphenated subwords (e.g. ANTI-HIPERTENSIVOS, BETA-BLOQUEADORES)
+  if (core.includes('-') && !/^\d/.test(core)) {
+    const formattedHyphen = core
+      .split('-')
+      .map((part, i) => formatSingleWord(part, isFirstInSegment && i === 0, prevWordLower))
+      .join('-');
+    return `${prefix}${formattedHyphen}${suffix}`;
+  }
+
+  // Handle slash compounds (e.g. MG/ML, IV/IM)
+  if (core.includes('/') && CLINICAL_UNIT_MAP[lowerCore]) {
+    return `${prefix}${CLINICAL_UNIT_MAP[lowerCore]}${suffix}`;
+  }
+
+  // Numeric with unit (e.g., 500MG, 0,9%, 10ML)
+  const numUnitMatch = core.match(/^(\d+(?:[.,]\d+)?)([a-zA-Z%]+)$/);
+  if (numUnitMatch) {
+    const [, num, unit] = numUnitMatch;
+    const mappedUnit = CLINICAL_UNIT_MAP[unit.toLowerCase()] || unit.toLowerCase();
+    return `${prefix}${num}${mappedUnit}${suffix}`;
+  }
+
+  if (CLINICAL_UNIT_MAP[lowerCore]) {
+    return `${prefix}${CLINICAL_UNIT_MAP[lowerCore]}${suffix}`;
+  }
+
+  // Vitamin / Penicillin / Factor letters (e.g. Vitamina C, Penicilina G)
+  if (
+    core.length === 1 &&
+    /^[a-z]$/i.test(core) &&
+    /^(vitamina|complexo|penicilina|benzilpenicilina|fator|hepatite|tipo|lista|grupo|classe)$/.test(prevWordLower)
+  ) {
+    return `${prefix}${core.toUpperCase()}${suffix}`;
+  }
+
+  if (!isFirstInSegment && PT_LOWER_WORDS.has(lowerCore)) {
+    return `${prefix}${lowerCore}${suffix}`;
+  }
+
+  // Capitalize first letter, lowercase remaining letters cleanly
+  return `${prefix}${lowerCore.charAt(0).toUpperCase()}${lowerCore.slice(1)}${suffix}`;
+}
+
+/**
+ * Standardizes medication names, active principles, and classes into crisp Portuguese Title Case,
+ * preventing jarring mixes of ALL CAPS and lowercase across lists.
+ */
+export function formatMedicationTitleCase(raw: string): string {
+  const cleaned = cleanAnvisaText(raw);
+  if (!cleaned) return '';
+
+  const tokens = cleaned.split(' ');
+  const out: string[] = [];
+  let isSegmentStart = true;
+  let prevLower = '';
+
+  for (const token of tokens) {
+    if (token === '+' || token === '-' || token === '/' || token === '•') {
+      out.push(token);
+      isSegmentStart = true;
+      prevLower = '';
+      continue;
+    }
+    const formatted = formatSingleWord(token, isSegmentStart, prevLower);
+    out.push(formatted);
+    prevLower = token.replace(/[^a-zA-ZÀ-ÿ]/g, '').toLowerCase();
+    isSegmentStart = false;
+  }
+
+  return out.join(' ');
+}
+
 export function normalizeCatalogDrugKey(name: string): string {
   const cleaned = cleanAnvisaText(name)
     .normalize('NFD')
@@ -675,10 +830,16 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
     pregnancyCategory
   );
 
+  const displayName = formatMedicationTitleCase(cleanedName);
+  const displayActivePrinciple = formatMedicationTitleCase(raw.p || cleanedName);
+  const displayTherapeuticClass = formatMedicationTitleCase(
+    raw.t || 'Medicamento Regulamentado ANVISA'
+  );
+
   return {
     id: `anvisa-${resolvedReg || index}-${index}`,
-    name: cleanedName,
-    activePrinciple: cleanAnvisaText(raw.p || cleanedName),
+    name: displayName,
+    activePrinciple: displayActivePrinciple,
     registrationNumber: resolvedReg,
     registrationExpiry: resolvedExpiry,
     laboratory: resolvedLab,
@@ -686,12 +847,12 @@ export function enrichAnvisaRecord(raw: RawAnvisaRecord, index: number): Medicat
     presentations,
     brandNames:
       raw.p && raw.p.toUpperCase() !== cleanedName.toUpperCase()
-        ? [cleanedName, `Princípio Ativo: ${cleanAnvisaText(raw.p)}`]
-        : [cleanedName],
+        ? [displayName, `Princípio Ativo: ${displayActivePrinciple}`]
+        : [displayName],
     category,
     regulatoryCategoryRaw: rawCat || 'Medicamento Ativo ANVISA',
     tarja,
-    therapeuticClass: cleanAnvisaText(raw.t || 'Medicamento Regulamentado ANVISA'),
+    therapeuticClass: displayTherapeuticClass,
     indication,
     mechanism,
     dosageForm: presentations.join(' • '),
@@ -710,7 +871,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-1',
     name: 'Dipirona Monoidratada',
-    activePrinciple: 'dipirona monoidratada',
+    activePrinciple: 'Dipirona Monoidratada',
     registrationNumber: '113001053',
     registrationExpiry: '08/2029',
     laboratory: 'SANOFI MEDLEY FARMACÊUTICA LTDA.',
@@ -725,7 +886,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Novalgina', 'Anador', 'Maxalgina'],
     category: 'Referência',
     tarja: 'Livre',
-    therapeuticClass: 'ANALGESICOS NAO NARCOTICOS / ANTIPIRETICOS',
+    therapeuticClass: 'Analgésicos Não Narcóticos / Antipiréticos',
     indication: 'Tratamento da dor aguda, cefaleia, cólicas e febre.',
     mechanism:
       'Inibição da síntese de prostaglandinas no sistema nervoso central e dessensibilização de nociceptores periféricos.',
@@ -758,7 +919,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-2',
     name: 'Paracetamol',
-    activePrinciple: 'paracetamol',
+    activePrinciple: 'Paracetamol',
     registrationNumber: '112363326',
     registrationExpiry: '10/2030',
     laboratory: 'JANSSEN-CILAG FARMACÊUTICA LTDA',
@@ -772,7 +933,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Tylenol', 'Dôrico', 'Tylenol Bebê / Criança'],
     category: 'Referência',
     tarja: 'Livre',
-    therapeuticClass: 'ANALGESICOS NAO NARCOTICOS',
+    therapeuticClass: 'Analgésicos Não Narcóticos',
     indication:
       'Alívio sintomático de dores leves a moderadas (cefaleia, mialgia, artralgia) e redução da febre.',
     mechanism:
@@ -791,7 +952,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-3',
     name: 'Ibuprofeno',
-    activePrinciple: 'ibuprofeno',
+    activePrinciple: 'Ibuprofeno',
     registrationNumber: '178170790',
     registrationExpiry: '05/2031',
     laboratory: 'COSMED INDÚSTRIA DE COSMÉTICOS E MEDICAMENTOS S.A.',
@@ -806,7 +967,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Alivium', 'Advil', 'Buscofem'],
     category: 'Referência',
     tarja: 'Livre',
-    therapeuticClass: 'ANTI-INFLAMATORIOS E ANTIREUMATICOS',
+    therapeuticClass: 'Anti-Inflamatórios e Antirreumáticos',
     indication:
       'Alívio de dor inflamatória, febre, cólicas menstruais, odontalgia e dores musculoesqueléticas.',
     mechanism: 'Inibição reversível não seletiva das enzimas COX-1 e COX-2.',
@@ -834,7 +995,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-4',
     name: 'Amoxicilina + Clavulanato de Potássio',
-    activePrinciple: 'amoxicilina tri-hidratada, clavulanato de potássio',
+    activePrinciple: 'Amoxicilina Tri-Hidratada + Clavulanato de Potássio',
     registrationNumber: '101070076',
     registrationExpiry: '06/2030',
     laboratory: 'GLAXOSMITHKLINE BRASIL LTDA',
@@ -848,7 +1009,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Clavulin', 'Clavulin BD', 'Sigma-Clav BD'],
     category: 'Referência',
     tarja: 'Vermelha (Retém Receita)',
-    therapeuticClass: 'PENICILINAS EM ASSOCIACAO',
+    therapeuticClass: 'Penicilinas em Associação',
     indication:
       'Infecções bacterianas do trato respiratório superior e inferior (sinusite, otite média, pneumonia), trato urinário e pele.',
     mechanism:
@@ -881,8 +1042,8 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   },
   {
     id: 'med-5',
-    name: 'Azitromicina Di-hidratada',
-    activePrinciple: 'azitromicina di-hidratada',
+    name: 'Azitromicina Di-Hidratada',
+    activePrinciple: 'Azitromicina Di-Hidratada',
     registrationNumber: '102160024',
     registrationExpiry: '04/2029',
     laboratory: 'LABORATÓRIOS PFIZER LTDA',
@@ -895,7 +1056,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Zitromax', 'Astro', 'Azi'],
     category: 'Referência',
     tarja: 'Vermelha (Retém Receita)',
-    therapeuticClass: 'MACROLIDEOS',
+    therapeuticClass: 'Macrolídeos',
     indication:
       'Infecções respiratórias (faringoamigdalite, sinusite, bronquite, pneumonia atípica), infecções de pele e ISTs.',
     mechanism:
@@ -917,7 +1078,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-6',
     name: 'Clonazepam',
-    activePrinciple: 'clonazepam',
+    activePrinciple: 'Clonazepam',
     registrationNumber: '101000043',
     registrationExpiry: '08/2031',
     laboratory: 'PRODUTOS ROCHE QUÍMICOS E FARMACÊUTICOS S.A.',
@@ -931,7 +1092,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Rivotril', 'Clopam'],
     category: 'Referência',
     tarja: 'Preta',
-    therapeuticClass: 'ANTICONVULSIVANTES / ANSIOLITICOS',
+    therapeuticClass: 'Anticonvulsivantes / Ansiolíticos',
     indication:
       'Transtorno do pânico, transtornos de ansiedade, crises epilépticas e espasmos infantis.',
     mechanism:
@@ -958,7 +1119,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-7',
     name: 'Omeprazol',
-    activePrinciple: 'omeprazol',
+    activePrinciple: 'Omeprazol',
     registrationNumber: '116180075',
     registrationExpiry: '09/2029',
     laboratory: 'ASTRAZENECA DO BRASIL LTDA',
@@ -972,7 +1133,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Losec Mups', 'Peprazol', 'Gastrium'],
     category: 'Genérico',
     tarja: 'Vermelha',
-    therapeuticClass: 'ANTIULCEROSOS',
+    therapeuticClass: 'Antiulcerosos',
     indication:
       'Doença do refluxo gastroesofágico (DRGE), úlcera gástrica e duodenal, erradicação de H. pylori e síndrome de Zollinger-Ellison.',
     mechanism: 'Inibição específica da bomba de prótons (H+/K+-ATPase) na célula parietal gástrica.',
@@ -990,7 +1151,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-8',
     name: 'Losartana Potássica',
-    activePrinciple: 'losartana potássica',
+    activePrinciple: 'Losartana Potássica',
     registrationNumber: '100290007',
     registrationExpiry: '03/2031',
     laboratory: 'ORGANON FARMACÊUTICA LTDA.',
@@ -1003,7 +1164,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Cozaar', 'Aradois', 'Corus'],
     category: 'Genérico',
     tarja: 'Vermelha',
-    therapeuticClass: 'ANTI-HIPERTENSIVOS',
+    therapeuticClass: 'Anti-Hipertensivos',
     indication:
       'Hipertensão arterial sistêmica, insuficiência cardíaca e nefroproteção em pacientes com diabetes tipo 2 e proteinúria.',
     mechanism: 'Antagonismo seletivo competitivo dos receptores AT1 da angiotensina II.',
@@ -1017,7 +1178,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   {
     id: 'med-9',
     name: 'Butilbrometo de Escopolamina',
-    activePrinciple: 'butilbrometo de escopolamina',
+    activePrinciple: 'Butilbrometo de Escopolamina',
     registrationNumber: '103670096',
     registrationExpiry: '08/2030',
     laboratory: 'BOEHRINGER INGELHEIM DO BRASIL QUÍMICA E FARMACÊUTICA LTDA.',
@@ -1030,7 +1191,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     brandNames: ['Buscopan', 'Butilbrometo de Escopolamina'],
     category: 'Referência',
     tarja: 'Livre',
-    therapeuticClass: 'ANTIESPASMÓDICOS E ANTICOLINÉRGICOS',
+    therapeuticClass: 'Antiespasmódicos e Anticolinérgicos',
     indication:
       'Tratamento de espasmos agudos do trato gastrointestinal, biliar e geniturinário, incluindo cólicas biliares e renais.',
     mechanism: 'Ação antimuscarínica periférica sobre a musculatura lisa visceral gastrointestinal, biliar e geniturinária.',
@@ -1043,8 +1204,8 @@ export const INITIAL_MEDICATIONS: Medication[] = [
   },
   {
     id: 'med-10',
-    name: 'CLORETO DE SÓDIO 0,9%',
-    activePrinciple: 'cloreto de sódio 0,9%',
+    name: 'Cloreto de Sódio 0,9%',
+    activePrinciple: 'Cloreto de Sódio 0,9%',
     registrationNumber: '104910032',
     registrationExpiry: '11/2031',
     laboratory: 'FRESENIUS KABI BRASIL LTDA.',
@@ -1059,7 +1220,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
     category: 'Genérico',
     tarja: 'Vermelha',
     isHospitalRestricted: true,
-    therapeuticClass: 'SOLUÇÕES HIDROELETROLÍTICAS E DILUENTES PARENTAIS',
+    therapeuticClass: 'Soluções Hidroeletrolíticas e Diluentes Parenterais',
     indication:
       'Reposição hidroeletrolítica parenteral, expansão volêmica isotônica e veículo/diluente para reconstituição e infusão intravenosa de medicamentos.',
     mechanism: 'Restauração da volemia extracelular e equilíbrio osmótico de íons sódio e cloreto.',
@@ -1075,7 +1236,7 @@ export const INITIAL_MEDICATIONS: Medication[] = [
 export function normalizeClinicalDrugName(raw: string): string {
   if (!raw) return '';
   return raw
-    .replace(/cedreto\s+de\s+s[oó]dio\s*(?:0[,.]?9\s*%?)?/gi, 'CLORETO DE SÓDIO 0,9%')
+    .replace(/cedreto\s+de\s+s[oó]dio\s*(?:0[,.]?9\s*%?)?/gi, 'Cloreto de Sódio 0,9%')
     .replace(/\bescopolan\b/gi, 'Butilbrometo de Escopolamina')
     .trim();
 }

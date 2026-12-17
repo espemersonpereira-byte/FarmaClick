@@ -1,14 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import {
-  QrCode,
-  Building2,
-  FileText,
-  ClipboardCheck,
-  BookOpenCheck,
-  GraduationCap,
-  Heart,
-  UserRound,
-  Settings,
   ChevronRight,
   ChevronLeft,
   Search,
@@ -16,13 +7,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-  Clock,
   ShieldAlert,
   Activity,
   RotateCcw,
   LogIn,
 } from 'lucide-react';
-import { Medication, InterventionLog } from '../../data/medications';
+import { Medication, InterventionLog, formatMedicationTitleCase } from '../../data/medications';
 import {
   SNCR_GUIDE_SECTIONS,
   SNCR_DISPENSING_FLOW,
@@ -37,6 +27,21 @@ import { ProfileTab } from '../ProfileTab';
 import { ProMoreSubView } from './ProHomeTab';
 import { useSwipeBackInterceptor } from '../SwipeBackContainer';
 import { getRealisticTarjaBadge } from '../CapsuleLogo';
+import {
+  PastelIconBox,
+  SncrDigitalRxIcon,
+  HospitalShieldIcon,
+  SavedRxFolderIcon,
+  InterventionCheckIcon,
+  ClinicalCasesIcon,
+  QuizMedalIcon,
+  HeartFavoriteColorIcon,
+  ClockHistoryColorIcon,
+  ProStethoscopeColorIcon,
+  SettingsGearColorIcon,
+  PatientAvatarColorIcon,
+  BicolorCapsuleIcon,
+} from '../ColoredIcons';
 
 interface UserProfile {
   id?: string;
@@ -193,13 +198,13 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
 
         {/* Search in SNCR Guide */}
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
           <input
             type="text"
             value={sncrSearch}
             onChange={(e) => setSncrSearch(e.target.value)}
-            placeholder="Buscar no guia SNCR / ITI..."
-            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-11 pr-4 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 focus:outline-none"
+            placeholder="Buscar no guia SNCR..."
+            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-12 pr-4 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 focus:outline-none"
           />
         </div>
 
@@ -208,15 +213,17 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Fluxo Prático de Dispensação Eletrônica
           </h2>
-          <ol className="space-y-3">
+          <ol className="space-y-3.5">
             {SNCR_DISPENSING_FLOW.map((item) => (
-              <li key={item.step} className="flex items-start gap-3">
+              <li key={item.step} className="flex items-start gap-3.5">
                 <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                   {item.step}
                 </span>
-                <div className="space-y-0.5">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</p>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug break-words">
+                    {item.title}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
                     {item.detail}
                   </p>
                 </div>
@@ -226,22 +233,24 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
         </section>
 
         {/* Practical Guide Sections */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {filteredSncr.map((sec) => (
             <article
               key={sec.id}
-              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-3"
+              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-3.5"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900 px-3 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                   {sec.category}
                 </span>
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">{sec.title}</h3>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
+                {sec.title}
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
                 {sec.summary}
               </p>
-              <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words">
                 {sec.bullets.map((b, idx) => (
                   <li key={idx}>{b}</li>
                 ))}
@@ -613,8 +622,8 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
         <BackHeader title="Favoritos e Histórico" />
         <section className="space-y-3">
           <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Heart className="w-4 h-4 text-rose-500" />
-            Favoritos ({favoriteMeds.length})
+            <HeartFavoriteColorIcon className="w-5 h-5" />
+            <span>Favoritos ({favoriteMeds.length})</span>
           </h2>
           {favoriteMeds.length > 0 ? (
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-xs">
@@ -627,11 +636,18 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
                     onClick={() => onSelectMedication(med)}
                     className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">{med.name}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {med.activePrinciple || med.therapeuticClass}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <PastelIconBox tone="coral" size="sm">
+                        <BicolorCapsuleIcon className="w-5 h-5" />
+                      </PastelIconBox>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                          {formatMedicationTitleCase(med.name)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                        </p>
+                      </div>
                     </div>
                     <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] ${tarja.className}`}>
                       {tarja.label}
@@ -649,8 +665,8 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
 
         <section className="space-y-3">
           <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            Histórico Recente ({recentMeds.length})
+            <ClockHistoryColorIcon className="w-5 h-5" />
+            <span>Histórico Recente ({recentMeds.length})</span>
           </h2>
           {recentMeds.length > 0 ? (
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-xs">
@@ -661,13 +677,20 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
                   onClick={() => onSelectMedication(med)}
                   className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{med.name}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {med.activePrinciple || med.therapeuticClass}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <PastelIconBox tone="coral" size="sm">
+                      <BicolorCapsuleIcon className="w-5 h-5" />
+                    </PastelIconBox>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                        {formatMedicationTitleCase(med.name)}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                      </p>
+                    </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
               ))}
             </div>
@@ -697,13 +720,15 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           </div>
         ) : (
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center shadow-xs space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
-              <UserRound className="w-7 h-7" />
+            <div className="flex justify-center">
+              <PastelIconBox tone="teal" size="lg">
+                <ProStethoscopeColorIcon className="w-8 h-8" />
+              </PastelIconBox>
             </div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Entrar na sua Conta Profissional
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               Faça login ou crie sua conta com CRF/CRM para assinar relatórios de análise de prescrição em PDF e manter receitas e intervenções separadas no seu perfil.
             </p>
             <button
@@ -729,29 +754,29 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           id: 'sncr' as ProMoreSubView,
           title: 'SNCR e Receitas Eletrônicas',
           subtitle: 'Guia prático, busca, validação ITI e fluxo de dispensação',
-          icon: QrCode,
-          accent: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400',
+          tone: 'teal' as const,
+          icon: <SncrDigitalRxIcon className="w-6 h-6" />,
         },
         {
           id: 'hospital' as ProMoreSubView,
           title: 'Hospital (UTI, Emergência e CC)',
           subtitle: 'Doses de referência, diluição, riscos MPP e monitorização',
-          icon: Building2,
-          accent: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400',
+          tone: 'teal' as const,
+          icon: <HospitalShieldIcon className="w-6 h-6" />,
         },
         {
           id: 'receitas' as ProMoreSubView,
           title: 'Receitas Salvas',
           subtitle: `${prescriptions.length} receita(s) analisada(s) e arquivada(s)`,
-          icon: FileText,
-          accent: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400',
+          tone: 'emerald' as const,
+          icon: <SavedRxFolderIcon className="w-6 h-6" />,
         },
         {
           id: 'intervencoes' as ProMoreSubView,
           title: 'Intervenções Farmacêuticas',
           subtitle: `${interventions.length} registro(s) de acompanhamento`,
-          icon: ClipboardCheck,
-          accent: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400',
+          tone: 'sky' as const,
+          icon: <InterventionCheckIcon className="w-6 h-6" />,
         },
       ],
     },
@@ -762,22 +787,22 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           id: 'casos' as ProMoreSubView,
           title: 'Casos Clínicos',
           subtitle: 'Cenários reais comentados de farmácia clínica e balcão',
-          icon: BookOpenCheck,
-          accent: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400',
+          tone: 'indigo' as const,
+          icon: <ClinicalCasesIcon className="w-6 h-6" />,
         },
         {
           id: 'quiz' as ProMoreSubView,
           title: 'Questões / Quiz',
           subtitle: 'Teste seus conhecimentos em farmacologia, 344 e SNCR',
-          icon: GraduationCap,
-          accent: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400',
+          tone: 'amber' as const,
+          icon: <QuizMedalIcon className="w-6 h-6" />,
         },
         {
           id: 'favoritos' as ProMoreSubView,
           title: 'Favoritos e Histórico',
           subtitle: `${favorites.length} favorito(s) • ${recents.length} recente(s)`,
-          icon: Heart,
-          accent: 'bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400',
+          tone: 'rose' as const,
+          icon: <HeartFavoriteColorIcon className="w-6 h-6" />,
         },
       ],
     },
@@ -795,32 +820,29 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
             {group.title}
           </h2>
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-xs overflow-hidden">
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSubView(item.id)}
-                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[68px]"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.accent}`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold text-slate-900 dark:text-white truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
-                        {item.subtitle}
-                      </p>
-                    </div>
+            {group.items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSubView(item.id)}
+                className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[70px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <PastelIconBox tone={item.tone} size="sm">
+                    {item.icon}
+                  </PastelIconBox>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug break-words">
+                      {item.title}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
+                      {item.subtitle}
+                    </p>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
-                </button>
-              );
-            })}
+                </div>
+                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+              </button>
+            ))}
           </div>
         </section>
       ))}
@@ -834,17 +856,17 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           <button
             type="button"
             onClick={() => setSubView('conta')}
-            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[68px]"
+            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[70px]"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <UserRound className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-semibold text-slate-900 dark:text-white">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <PastelIconBox tone="teal" size="sm">
+                <ProStethoscopeColorIcon className="w-6 h-6" />
+              </PastelIconBox>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug break-words">
                   {userProfile ? userProfile.name : 'Entrar / Conta Profissional'}
                 </p>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
                   {userProfile
                     ? `${userProfile.profession} • ${userProfile.registrationNumber || userProfile.workplace}`
                     : 'Vincular CRF/CRM para salvar receitas e assinar PDFs'}
@@ -857,17 +879,17 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[64px]"
+            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[68px]"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-                <Settings className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-semibold text-slate-900 dark:text-white">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <PastelIconBox tone="blue" size="sm">
+                <SettingsGearColorIcon className="w-6 h-6" />
+              </PastelIconBox>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug break-words">
                   Configurações
                 </p>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
                   Tema claro/escuro, tamanho da letra e notificações
                 </p>
               </div>
@@ -878,17 +900,17 @@ export const ProMoreTab: React.FC<ProMoreTabProps> = ({
           <button
             type="button"
             onClick={onSwitchToPublic}
-            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[64px]"
+            className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition min-h-[68px]"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <UserRound className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-semibold text-slate-900 dark:text-white">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <PastelIconBox tone="sky" size="sm">
+                <PatientAvatarColorIcon className="w-6 h-6" />
+              </PastelIconBox>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug break-words">
                   Trocar para Modo Público Comum
                 </p>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug break-words mt-0.5">
                   Interface simplificada para pacientes
                 </p>
               </div>

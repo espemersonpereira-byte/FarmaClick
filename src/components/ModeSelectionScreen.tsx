@@ -1,6 +1,12 @@
 import React from 'react';
-import { UserRound, Stethoscope, ChevronRight, Settings, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { CapsuleLogo } from './CapsuleLogo';
+import {
+  PastelIconBox,
+  PatientAvatarColorIcon,
+  ProStethoscopeColorIcon,
+  SettingsGearColorIcon,
+} from './ColoredIcons';
 
 interface ModeSelectionScreenProps {
   onSelectPublic: () => void;
@@ -23,7 +29,7 @@ export const ModeSelectionScreen: React.FC<ModeSelectionScreenProps> = ({
           aria-label="Abrir configurações"
           className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition min-h-[44px]"
         >
-          <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+          <SettingsGearColorIcon className="w-4 h-4 shrink-0" />
           <span>Configurações</span>
         </button>
       </div>
@@ -47,25 +53,24 @@ export const ModeSelectionScreen: React.FC<ModeSelectionScreenProps> = ({
           <button
             type="button"
             onClick={onSelectPublic}
-            className="group text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[210px]"
+            className="group text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between min-h-[216px]"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                <UserRound className="w-6 h-6" />
-              </div>
+              <PastelIconBox tone="sky" size="md">
+                <PatientAvatarColorIcon className="w-7 h-7" />
+              </PastelIconBox>
               <div className="space-y-1.5">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition leading-snug">
                   Sou paciente — entender meu remédio
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pt-1">
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pt-0.5">
                   Linguagem simples, como tomar no dia a dia, o que evitar misturar e sua lista pessoal.
                 </p>
               </div>
             </div>
 
             <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm font-semibold text-blue-600 dark:text-blue-400">
-              <span>Continuar como paciente</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <span>Acessar como paciente →</span>
             </div>
           </button>
 
@@ -73,25 +78,24 @@ export const ModeSelectionScreen: React.FC<ModeSelectionScreenProps> = ({
           <button
             type="button"
             onClick={onRequestProfessional}
-            className="group text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 shadow-xs hover:border-slate-900 dark:hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between min-h-[210px]"
+            className="group text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 shadow-xs hover:border-blue-500 dark:hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between min-h-[216px]"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-800 dark:text-slate-200">
-                <Stethoscope className="w-6 h-6" />
-              </div>
+              <PastelIconBox tone="teal" size="md">
+                <ProStethoscopeColorIcon className="w-7 h-7" />
+              </PastelIconBox>
               <div className="space-y-1.5">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition leading-snug">
                   Sou profissional de saúde — área técnica
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pt-1">
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pt-0.5">
                   Fármacos ANVISA, interações, receita/OCR, controlados 344, SNCR e hospitalar. Requer confirmação de registro.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
-              <span>Confirmar acesso profissional</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm font-semibold text-blue-600 dark:text-blue-400">
+              <span>Confirmar acesso →</span>
             </div>
           </button>
         </div>

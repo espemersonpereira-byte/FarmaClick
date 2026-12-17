@@ -1,24 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Search,
-  Pill,
-  ArrowLeftRight,
-  ShieldCheck,
-  QrCode,
-  Building2,
-  ClipboardCheck,
-  FileText,
-  BookOpenCheck,
-  GraduationCap,
-  Heart,
-  Clock,
-  ChevronRight,
-  AlertCircle,
-  ScanLine,
-  X,
-} from 'lucide-react';
-import { Medication } from '../../data/medications';
+import { Search, ChevronRight, AlertCircle, X } from 'lucide-react';
+import { Medication, formatMedicationTitleCase } from '../../data/medications';
 import { getRealisticTarjaBadge } from '../CapsuleLogo';
+import {
+  PastelIconBox,
+  BicolorCapsuleIcon,
+  InteractionsDuoIcon,
+  ControlledRxIcon,
+  HospitalShieldIcon,
+  OcrScannerIcon,
+  SncrDigitalRxIcon,
+  SavedRxFolderIcon,
+  InterventionCheckIcon,
+  ClinicalCasesIcon,
+  QuizMedalIcon,
+  HeartFavoriteColorIcon,
+  ClockHistoryColorIcon,
+} from '../ColoredIcons';
 
 export type ProMoreSubView =
   | 'hub'
@@ -41,6 +39,15 @@ interface ProHomeTabProps {
   onNavigateTab: (tab: string) => void;
   onOpenInteractionsOcr: () => void;
   onOpenMoreSubView: (subView: ProMoreSubView) => void;
+}
+
+interface HomeModuleCardItem {
+  id: string;
+  title: string;
+  description: string;
+  tone: 'coral' | 'orange' | 'blue' | 'teal' | 'purple' | 'emerald' | 'amber' | 'indigo';
+  icon: React.ReactNode;
+  onClick: () => void;
 }
 
 export const ProHomeTab: React.FC<ProHomeTabProps> = ({
@@ -88,7 +95,7 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
       if (out.length >= 4) break;
     }
     if (out.length > 0) return out;
-    const defaults = ['Dipirona Monoidratada', 'Amoxicilina + Clavulanato', 'Rivotril', 'Losartana'];
+    const defaults = ['Dipirona Monoidratada', 'Amoxicilina + Clavulanato', 'Clonazepam', 'Losartana'];
     for (const dn of defaults) {
       const m = medications.find((x) => x.name.toLowerCase().includes(dn.toLowerCase()));
       if (m && !out.some((o) => o.id === m.id)) out.push(m);
@@ -96,94 +103,100 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
     return out.slice(0, 4);
   }, [medications, recents]);
 
-  const quickModules = [
+  const coreModules: HomeModuleCardItem[] = [
     {
       id: 'farmacos',
       title: 'Fármacos ANVISA',
-      subtitle: 'Bulas, posologia e gravidez',
-      icon: Pill,
-      accent: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400',
+      description: 'Bulas, posologia e gravidez.',
+      tone: 'coral',
+      icon: <BicolorCapsuleIcon className="w-7 h-7" />,
       onClick: () => onNavigateTab('farmacos'),
     },
     {
-      id: 'ocr',
-      title: 'Escanear Prescrição (OCR)',
-      subtitle: 'Análise clínica e alergias',
-      icon: ScanLine,
-      accent: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400',
-      onClick: onOpenInteractionsOcr,
-    },
-    {
       id: 'interacoes',
-      title: 'Interações Clínicas',
-      subtitle: 'Gravidade, efeito e mecanismo',
-      icon: ArrowLeftRight,
-      accent: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400',
+      title: 'Interações',
+      description: 'Gravidade, efeito e mecanismo.',
+      tone: 'orange',
+      icon: <InteractionsDuoIcon className="w-7 h-7" />,
       onClick: () => onNavigateTab('interacoes'),
     },
     {
+      id: 'ocr',
+      title: 'Scanner OCR',
+      description: 'Leitura de receita e alergias.',
+      tone: 'purple',
+      icon: <OcrScannerIcon className="w-7 h-7" />,
+      onClick: onOpenInteractionsOcr,
+    },
+    {
       id: 'controlados',
-      title: 'Controlados 344/98',
-      subtitle: 'Cor da receita e checklist',
-      icon: ShieldCheck,
-      accent: 'bg-zinc-100 dark:bg-slate-800 text-zinc-900 dark:text-slate-200',
+      title: 'Controlados 344',
+      description: 'Listas, cor da receita e regras.',
+      tone: 'blue',
+      icon: <ControlledRxIcon className="w-7 h-7" />,
       onClick: () => onNavigateTab('controlados'),
     },
     {
       id: 'sncr',
-      title: 'SNCR e Receita Digital',
-      subtitle: 'Validação ITI e fluxo prático',
-      icon: QrCode,
-      accent: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400',
+      title: 'SNCR Digital',
+      description: 'Validação ITI e fluxo prático.',
+      tone: 'teal',
+      icon: <SncrDigitalRxIcon className="w-7 h-7" />,
       onClick: () => onOpenMoreSubView('sncr'),
     },
     {
       id: 'hospital',
-      title: 'Hospital (UTI / ER / CC)',
-      subtitle: 'Diluição, MPP e monitorização',
-      icon: Building2,
-      accent: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400',
+      title: 'Uso Hospitalar',
+      description: 'UTI, emergência e diluições.',
+      tone: 'teal',
+      icon: <HospitalShieldIcon className="w-7 h-7" />,
       onClick: () => onOpenMoreSubView('hospital'),
     },
+  ];
+
+  const practiceModules: HomeModuleCardItem[] = [
     {
       id: 'receitas',
       title: 'Receitas Salvas',
-      subtitle: `${savedPrescriptionsCount} analisada(s)`,
-      icon: FileText,
-      accent: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400',
+      description:
+        savedPrescriptionsCount > 0
+          ? `${savedPrescriptionsCount} analisada(s) no histórico.`
+          : 'Arquivo de análises clínicas.',
+      tone: 'emerald',
+      icon: <SavedRxFolderIcon className="w-6 h-6" />,
       onClick: () => onOpenMoreSubView('receitas'),
     },
     {
       id: 'intervencoes',
       title: 'Intervenções',
-      subtitle:
+      description:
         pendingInterventionsCount > 0
-          ? `${pendingInterventionsCount} pendente(s)`
-          : 'Registro farmacêutico',
-      icon: ClipboardCheck,
-      accent: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400',
+          ? `${pendingInterventionsCount} pendente(s) de retorno.`
+          : 'Registro de condutas clínicas.',
+      tone: 'teal',
+      icon: <InterventionCheckIcon className="w-6 h-6" />,
       onClick: () => onOpenMoreSubView('intervencoes'),
     },
     {
       id: 'casos',
       title: 'Casos Clínicos',
-      subtitle: 'Prática e conduta comentada',
-      icon: BookOpenCheck,
-      accent: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400',
+      description: 'Prática comentada de balcão.',
+      tone: 'indigo',
+      icon: <ClinicalCasesIcon className="w-6 h-6" />,
       onClick: () => onOpenMoreSubView('casos'),
     },
     {
       id: 'quiz',
       title: 'Questões / Quiz',
-      subtitle: 'Treino de farmacologia e 344',
-      icon: GraduationCap,
-      accent: 'bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400',
+      description: 'Treino de farmacologia e 344.',
+      tone: 'amber',
+      icon: <QuizMedalIcon className="w-6 h-6" />,
       onClick: () => onOpenMoreSubView('quiz'),
     },
   ];
 
   return (
-    <div className="space-y-6 pb-8 max-w-6xl mx-auto">
+    <div className="space-y-7 pb-10 max-w-6xl mx-auto">
       {/* Clinical Disclaimer Notice */}
       <div className="rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900 px-4 py-3 flex items-start gap-2.5">
         <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
@@ -193,8 +206,8 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
       </div>
 
       {/* Fast Clinical Search */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="space-y-3.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Início Clínico
           </h1>
@@ -204,13 +217,13 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar fármaco, princípio ativo ou classe..."
-            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-11 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+            placeholder="Buscar fármaco ou ativo..."
+            className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 py-3.5 pl-12 pr-11 text-sm sm:text-base leading-normal text-slate-900 dark:text-white placeholder:text-slate-400 shadow-xs focus:border-blue-600 dark:focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
           />
           {searchQuery && (
             <button
@@ -237,15 +250,20 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
                       onSelectMedication(med);
                       setSearchQuery('');
                     }}
-                    className="w-full px-4 py-3.5 text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                    className="w-full px-4 py-3.5 text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white break-words">
-                        {med.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5">
-                        {med.activePrinciple || med.therapeuticClass}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <PastelIconBox tone="coral" size="sm">
+                        <BicolorCapsuleIcon className="w-5 h-5" />
+                      </PastelIconBox>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white break-words">
+                          {formatMedicationTitleCase(med.name)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5">
+                          {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                        </p>
+                      </div>
                     </div>
                     <span className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] ${tarja.className}`}>
                       {tarja.label}
@@ -264,35 +282,71 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
         )}
       </section>
 
-      {/* Quick Access Modules Grid */}
-      <section className="space-y-3">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+      {/* Primary Uniform Modular Cards Grid */}
+      <section className="space-y-3.5">
+        <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
           Módulos Clínicos
         </h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {quickModules.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={mod.onClick}
-                className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 text-left shadow-xs hover:border-blue-500 dark:hover:border-blue-500 transition flex flex-col justify-between gap-3 min-h-[118px]"
-              >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${mod.accent}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 leading-snug transition">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          {coreModules.map((mod) => (
+            <button
+              key={mod.id}
+              type="button"
+              onClick={mod.onClick}
+              className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 text-left shadow-xs hover:shadow-sm hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col justify-between gap-4 min-h-[156px]"
+            >
+              <div className="space-y-3.5">
+                <PastelIconBox tone={mod.tone} size="md">
+                  {mod.icon}
+                </PastelIconBox>
+                <div className="space-y-1">
+                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug tracking-tight break-words">
                     {mod.title}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-snug">
-                    {mod.subtitle}
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
+                    {mod.description}
                   </p>
                 </div>
-              </button>
-            );
-          })}
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                Acessar →
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Secondary Uniform Modular Cards Grid: Practice & Study */}
+      <section className="space-y-3.5">
+        <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+          Prática e Estudo
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {practiceModules.map((mod) => (
+            <button
+              key={mod.id}
+              type="button"
+              onClick={mod.onClick}
+              className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 text-left shadow-xs hover:shadow-sm hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col justify-between gap-3.5 min-h-[148px]"
+            >
+              <div className="space-y-3">
+                <PastelIconBox tone={mod.tone} size="sm">
+                  {mod.icon}
+                </PastelIconBox>
+                <div className="space-y-1">
+                  <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug tracking-tight break-words">
+                    {mod.title}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
+                    {mod.description}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                Acessar →
+              </span>
+            </button>
+          ))}
         </div>
       </section>
 
@@ -302,7 +356,7 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Heart className="w-4 h-4 text-rose-500" />
+              <HeartFavoriteColorIcon className="w-5 h-5" />
               <span>Fármacos Favoritos</span>
             </h2>
             <button
@@ -325,13 +379,18 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
                     onClick={() => onSelectMedication(med)}
                     className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
-                        {med.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {med.activePrinciple || med.therapeuticClass}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <PastelIconBox tone="coral" size="sm">
+                        <BicolorCapsuleIcon className="w-5 h-5" />
+                      </PastelIconBox>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                          {formatMedicationTitleCase(med.name)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                        </p>
+                      </div>
                     </div>
                     <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${tarja.className}`}>
                       {tarja.label}
@@ -353,7 +412,7 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <ClockHistoryColorIcon className="w-5 h-5" />
               <span>Histórico de Consultas</span>
             </h2>
             <button
@@ -373,15 +432,20 @@ export const ProHomeTab: React.FC<ProHomeTabProps> = ({
                   key={med.id}
                   type="button"
                   onClick={() => onSelectMedication(med)}
-                  className="w-full px-4 py-3.5 text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
+                  className="w-full px-4 py-3.5 text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
-                      {med.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5">
-                      {med.activePrinciple || med.therapeuticClass}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <PastelIconBox tone="coral" size="sm">
+                      <BicolorCapsuleIcon className="w-5 h-5" />
+                    </PastelIconBox>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">
+                        {formatMedicationTitleCase(med.name)}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5">
+                        {formatMedicationTitleCase(med.activePrinciple || med.therapeuticClass)}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] ${tarja.className}`}>
